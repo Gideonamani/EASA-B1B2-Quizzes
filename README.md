@@ -95,7 +95,19 @@ public/sample-question-bank.csv  # Ready-to-use example data
 - Let's not forget to nudge the user to create their own question bank based on our schema (builds ownership)
 - Support inline editing / manual question entry for last-minute drills.
 - All quiz caching for offline experience
-- UI to show different list of quizzes available based on default Google SpreadSheet database
-- Since quiz exam prep is by module then understanding analysis should be based on Sub Modules with in that module
+- ~~UI to show different list of quizzes available based on default Google SpreadSheet database~~
+- ~~Since quiz exam prep is by module then understanding analysis should be based on Sub Modules with in that module~~
+- Adaptive practice: weight question selection by past accuracy/difficulty, add "review the ones I missed" decks, and introduce lightweight spaced repetition.
+- Exam realism: mirror ATA weightings, add "mark for review"/"skip and come back," and offer a strict mode with no corrections until the end.
+- Session persistence: auto-save runs to local storage, allow resuming timed sessions, and list recent sessions with modules covered.
+- Progress analytics: trendlines by module/submodule, accuracy by difficulty, time-per-question pacing, and suggestions like "do 10 hydraulics in timed mode."
+- Curated paths: presets such as "Weak areas only," "50 hardest," "Ramp inspection quick drill," and "B1 vs B2 delta" for targeted launches.
+- Content enrichment: support inline figures/audio, show ATA references or Part-66 citations beside explanations, and let tags double as filters.
+- Authoring quality checks: flag missing correct keys, duplicate prompts, or unbalanced options with a pre-run lint report.
+- Review workflow: export mistakes to a mini deck, allow printing/PDF of weak topics, and add an "explain again" toggle in review mode.
+- Collaboration: shareable links to configured sessions (CSV + settings + selected sheets) and import/export of small JSON decks.
+- Offline and installable: ship as a PWA with caching of recent banks and assets for offline drilling.
+- Mobile polish: larger tap targets, thumb-friendly navigation, and a condensed list or text-only mode for low bandwidth.
+- Accessibility and input: full keyboard shortcuts, screen-reader cues for correct/incorrect states, and an optional shortcuts overlay.
 
 Contributions welcome—open an issue with the scenario you have in mind. ✈️
