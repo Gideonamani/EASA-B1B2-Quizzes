@@ -63,6 +63,7 @@ const buildQuestionBreakdown = (questions: QuizQuestion[], answers: AnswerMap): 
       prompt: question.prompt,
       module: question.module,
       submodule: question.submodule,
+      section: question.section,
       difficulty: question.difficulty,
       tags: question.tags,
       selected,

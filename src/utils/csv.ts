@@ -6,6 +6,7 @@ import { shuffle } from './shuffle'
 interface CsvQuestionRow {
   module?: string
   submodule?: string
+  section?: string
   question?: string
   option_a?: string
   option_b?: string
@@ -76,6 +77,7 @@ const mapRowToQuestion = (row: CsvQuestionRow, index: number): QuizQuestion | nu
     id: randomId() + '-' + index,
     module: sanitize(row.module) || 'General',
     submodule: sanitize(row.submodule) || 'Core',
+    section: sanitize(row.section),
     prompt,
     options: finalOptions,
     correctOption: resolvedCorrect,

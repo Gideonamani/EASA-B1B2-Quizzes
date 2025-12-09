@@ -11,6 +11,7 @@ export interface QuizQuestion {
   correctOption: string
   explanation?: string
   difficulty?: string
+  section?: string
   tags: string[]
 }
 
@@ -28,6 +29,7 @@ export interface QuestionResult {
   prompt: string
   module: string
   submodule: string
+  section?: string
   difficulty?: string
   tags: string[]
   selected?: string
