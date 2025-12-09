@@ -135,7 +135,9 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
 
       <article className="question-card">
         <header>
-          <p className="eyebrow">{question.difficulty || 'Mixed difficulty'}</p>
+          <p className="eyebrow">
+            {question.difficulty || 'Mixed difficulty'} {question.section ? `• ${question.section}` : ''}
+          </p>
           <h3>{question.prompt}</h3>
         </header>
 

@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import type { QuizMode } from '../types'
+import LoadingSpinner from './LoadingSpinner'
 
 export interface QuizConfig {
   csvUrl: string
@@ -129,7 +130,7 @@ const QuizConfigurator = ({
               <h4 className="panel__subheading-title">Start with a curated question set</h4>
             </div>
 
-            {featuredSetsLoading && <p className="subtle">Loading available question sets…</p>}
+            {featuredSetsLoading && <LoadingSpinner />}
 
             {featuredSetsError && !featuredSetsLoading && <p className="error">{featuredSetsError}</p>}
 
