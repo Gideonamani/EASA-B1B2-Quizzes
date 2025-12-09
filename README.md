@@ -26,6 +26,7 @@ The loader expects the following header names:
 | ------------ | ----------------------------------------------------- |
 | `module`     | High-level ATA area (e.g., Airframe)                  |
 | `submodule`  | Sub-topic (Hydraulics, Lightning, etc.)               |
+| `section`    | Specific section (optional, e.g., 29.1)               |
 | `question`   | Prompt text                                           |
 | `option_a`–`option_d` | Answer choices (leave blank if unused)      |
 | `correct`    | Letter (`a`–`d`) of the correct option                |
