@@ -5,7 +5,7 @@
  * This file maps the module number found in a tab name / module column to the official
  * Part-66 module title and to a "family" used to group the Quick start list.
  *
- * Adding a tab such as `Mod14_Highlights` or `Mod16_Review` to the workbook is all that is
+ * Adding a tab such as `Mod14_Practice` or `Mod16_Review` to the workbook is all that is
  * needed for it to show up under "Propulsion & powerplant" — no code change required.
  */
 
@@ -72,7 +72,14 @@ export const extractModuleNumber = (label?: string, moduleValue?: string): numbe
   return moduleValue ? fromModuleValue(moduleValue) : null
 }
 
-const VARIANT_PATTERN = /(highlights?|review)/i
+const VARIANT_PATTERN = /(highlights?|review|practice)/i
+
+/** Chip text for each tab-name suffix, keyed by its first four letters. */
+const VARIANT_LABELS: Record<string, string> = {
+  high: 'Highlights',
+  revi: 'Review',
+  prac: 'Practice',
+}
 
 export interface SetLike {
   label: string
@@ -102,11 +109,7 @@ export const describeSet = (set: SetLike): SetDescription => {
   const number = extractModuleNumber(set.label, set.module)
   const known = number !== null ? PART66_MODULES[number] : undefined
   const variantMatch = set.label.match(VARIANT_PATTERN)
-  const variant = variantMatch
-    ? variantMatch[1].toLowerCase().startsWith('review')
-      ? 'Review'
-      : 'Highlights'
-    : undefined
+  const variant = variantMatch ? VARIANT_LABELS[variantMatch[1].toLowerCase().slice(0, 4)] : undefined
 
   const title = set.module?.trim() || known?.title || set.label
   return {

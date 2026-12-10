@@ -63,9 +63,13 @@ The Quick start list groups sets by Part-66 module family. The module number is 
 | Propulsion & powerplant              | 14, 15, 16, 17 |
 | Other question sets                  | anything else  |
 
-To add a new module, add a tab such as `Mod14_Highlights` (Propulsion) or `Mod16_Review` (Piston Engine) to the
-published workbook and a matching row in `_config` — it appears in the right group automatically. The module titles and
-groups live in `src/utils/modules.ts`.
+To add a new module, add a tab such as `Mod14_Practice` (Propulsion) or `Mod16_Review` (Piston Engine) to the
+published workbook and a matching row in `_config` — it appears in the right group automatically. A tab name ending in
+`Highlights`, `Review` or `Practice` gets the matching label chip on its card. The module titles and groups live in
+`src/utils/modules.ts`.
+
+Draft Module 14 (Propulsion) and Module 16 (Piston Engine) question banks are in [`question-banks/`](question-banks/) —
+ready-to-import CSVs plus import steps. They are AI-drafted and need review against your course material before use.
 
 ### Optional `_config` metadata sheet
 
