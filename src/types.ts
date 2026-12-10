@@ -32,6 +32,7 @@ export interface QuestionResult {
   section?: string
   difficulty?: string
   tags: string[]
+  options: Array<{ id: string; label: string }>
   selected?: string
   correctAnswer: string
   wasCorrect: boolean

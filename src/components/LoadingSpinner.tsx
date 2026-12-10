@@ -1,9 +1,13 @@
+interface Props {
+  label?: string
+}
 
-export default function LoadingSpinner() {
-    return (
-        <div className="loading-container">
-            <div className="spinner"></div>
-            <p>Loading question sets...</p>
-        </div>
-    )
+/** Small inline spinner. The label is announced to screen readers only. */
+export default function LoadingSpinner({ label = 'Loading' }: Props) {
+  return (
+    <span role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span className="visually-hidden">{label}</span>
+    </span>
+  )
 }

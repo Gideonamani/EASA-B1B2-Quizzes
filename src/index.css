@@ -1,47 +1,123 @@
+/* ------------------------------------------------------------------
+   Design tokens, reset and base typography.
+   Components live in App.css and only ever reference these tokens, so
+   light and dark mode stay in sync without per-component overrides.
+------------------------------------------------------------------- */
+
 :root {
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  line-height: 1.6;
+  color-scheme: light;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Surfaces */
+  --bg: #f3f6fc;
+  --bg-glow: radial-gradient(900px 420px at 50% -8%, #dfe9ff 0%, rgba(243, 246, 252, 0) 70%);
+  --surface: #ffffff;
+  --surface-2: #f6f8fd;
+  --surface-3: #ebeff9;
+  --bar-bg: rgba(255, 255, 255, 0.88);
+
+  /* Lines */
+  --border: #e0e6f3;
+  --border-strong: #c3cde3;
+
+  /* Text — all pairs below meet WCAG AA on --surface */
+  --text: #0e1a2f;
+  --text-muted: #4d5d78;
+  --text-faint: #66758f;
+
+  /* Brand / interactive */
+  --accent: #2459d6;
+  --accent-hover: #1c49b4;
+  --accent-soft: #e6edff;
+  --accent-text: #1c4fc4;
+  --on-accent: #ffffff;
+  --focus-ring: rgba(36, 89, 214, 0.5);
+
+  /* Feedback */
+  --success: #17803f;
+  --success-soft: #e6f6ec;
+  --success-border: #3fb36d;
+  --success-text: #0c5a2b;
+  --danger: #c0283a;
+  --danger-soft: #fdecef;
+  --danger-border: #e4707e;
+  --danger-text: #8b1a2a;
+  --warn-soft: #fff3df;
+  --warn-border: #f0b34d;
+  --warn-text: #8a4b06;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(15, 30, 60, 0.06), 0 1px 1px rgba(15, 30, 60, 0.04);
+  --shadow-md: 0 10px 28px rgba(15, 30, 60, 0.09);
+  --shadow-lg: 0 28px 64px rgba(15, 30, 60, 0.22);
+  --overlay: rgba(6, 14, 34, 0.55);
+
+  /* Shape & layout */
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 999px;
+  --topbar-h: 3.5rem;
+  --gutter: 1rem;
+  --content-w: 52rem;
+
+  font-family: var(--font-sans);
+  line-height: 1.55;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --body-bg: radial-gradient(circle at top, #fefefe, #f2f6ff);
-  --body-color: #0d1b2a;
-  --color-text: #0d1b2a;
-  --color-text-muted: #5c6b82;
-  --color-eyebrow: #6c7a96;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f7f9ff;
-  --color-border: #e1e6f2;
-  --color-card-border: #d5def1;
-  --color-accent: #3d7bfd;
-  --color-accent-strong: #2845b7;
-  --color-ghost-bg: #f1f4fb;
-  --color-option-bg: #ffffff;
-  --color-success-bg: #e6fbf3;
-  --color-success-border: #38b981;
-  --color-warn-bg: #fff4ed;
-  --color-warn-border: #f36b7f;
 }
 
 [data-theme='dark'] {
-  --body-bg: radial-gradient(circle at top, #0a1122, #040812);
-  --body-color: #f5f7ff;
-  --color-text: #f5f7ff;
-  --color-text-muted: #a8b4d9;
-  --color-eyebrow: #94a9da;
-  --color-surface: #111a2d;
-  --color-surface-muted: #1a2541;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-card-border: rgba(255, 255, 255, 0.12);
-  --color-accent: #8bb4ff;
-  --color-accent-strong: #aac5ff;
-  --color-ghost-bg: rgba(255, 255, 255, 0.08);
-  --color-option-bg: #1f2b48;
-  --color-success-bg: #15372b;
-  --color-success-border: #2db27d;
-  --color-warn-bg: #331620;
-  --color-warn-border: #ff8da0;
+  color-scheme: dark;
+
+  --bg: #070d1b;
+  --bg-glow: radial-gradient(900px 440px at 50% -8%, #14284f 0%, rgba(7, 13, 27, 0) 70%);
+  --surface: #0f192d;
+  --surface-2: #14213a;
+  --surface-3: #1b2a49;
+  --bar-bg: rgba(8, 14, 29, 0.88);
+
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.22);
+
+  --text: #eef2ff;
+  --text-muted: #aab8d8;
+  --text-faint: #8d9bbd;
+
+  --accent: #7aa7ff;
+  --accent-hover: #9bbcff;
+  --accent-soft: rgba(122, 167, 255, 0.15);
+  --accent-text: #a3c2ff;
+  --on-accent: #07142e;
+  --focus-ring: rgba(155, 188, 255, 0.65);
+
+  --success: #3ccf88;
+  --success-soft: rgba(60, 207, 136, 0.13);
+  --success-border: #2fb877;
+  --success-text: #8ee9b9;
+  --danger: #ff7a8b;
+  --danger-soft: rgba(255, 122, 139, 0.12);
+  --danger-border: #e0647a;
+  --danger-text: #ffb3bf;
+  --warn-soft: rgba(255, 186, 90, 0.12);
+  --warn-border: #d9993f;
+  --warn-text: #ffd08a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.65);
+  --overlay: rgba(2, 6, 16, 0.7);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --gutter: 1.5rem;
+  }
 }
 
 *,
@@ -50,20 +126,55 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--topbar-h) + 1rem);
+}
+
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--body-bg);
-  color: var(--body-color);
+  background-color: var(--bg);
+  background-image: var(--bg-glow);
+  background-repeat: no-repeat;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+img,
+svg {
+  max-width: 100%;
 }
 
 img {
-  max-width: 100%;
   display: block;
 }
 
 a {
-  color: inherit;
+  color: var(--accent-text);
 }
 
 button,
@@ -71,4 +182,42 @@ input,
 textarea,
 select {
   font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

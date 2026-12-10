@@ -1,0 +1,152 @@
+/**
+ * EASA Part-66 module catalogue.
+ *
+ * Question sets are published as one Google Sheet tab per set (e.g. `Mod15_Highlights`).
+ * This file maps the module number found in a tab name / module column to the official
+ * Part-66 module title and to a "family" used to group the Quick start list.
+ *
+ * Adding a tab such as `Mod14_Highlights` or `Mod16_Review` to the workbook is all that is
+ * needed for it to show up under "Propulsion & powerplant" — no code change required.
+ */
+
+export type ModuleGroupId = 'fundamentals' | 'practices' | 'airframe' | 'powerplant' | 'other'
+
+export interface ModuleGroup {
+  id: ModuleGroupId
+  label: string
+  /** Short chip label used in the filter row. */
+  short: string
+}
+
+export const MODULE_GROUPS: ModuleGroup[] = [
+  { id: 'fundamentals', label: 'Science & electrical fundamentals', short: 'Fundamentals' },
+  { id: 'practices', label: 'Practices, human factors & law', short: 'Practices' },
+  { id: 'airframe', label: 'Aerodynamics, structures & systems', short: 'Airframe' },
+  { id: 'powerplant', label: 'Propulsion & powerplant', short: 'Powerplant' },
+  { id: 'other', label: 'Other question sets', short: 'Other' },
+]
+
+interface ModuleInfo {
+  title: string
+  group: ModuleGroupId
+}
+
+/** Official Part-66 Appendix I module titles. */
+export const PART66_MODULES: Record<number, ModuleInfo> = {
+  1: { title: 'Mathematics', group: 'fundamentals' },
+  2: { title: 'Physics', group: 'fundamentals' },
+  3: { title: 'Electrical Fundamentals', group: 'fundamentals' },
+  4: { title: 'Electronic Fundamentals', group: 'fundamentals' },
+  5: { title: 'Digital Techniques / Electronic Instrument Systems', group: 'fundamentals' },
+  6: { title: 'Materials and Hardware', group: 'practices' },
+  7: { title: 'Maintenance Practices', group: 'practices' },
+  8: { title: 'Basic Aerodynamics', group: 'airframe' },
+  9: { title: 'Human Factors', group: 'practices' },
+  10: { title: 'Aviation Legislation', group: 'practices' },
+  11: { title: 'Turbine Aeroplane Aerodynamics, Structures and Systems', group: 'airframe' },
+  12: { title: 'Helicopter Aerodynamics, Structures and Systems', group: 'airframe' },
+  13: { title: 'Aircraft Aerodynamics, Structures and Systems', group: 'airframe' },
+  14: { title: 'Propulsion', group: 'powerplant' },
+  15: { title: 'Gas Turbine Engine', group: 'powerplant' },
+  16: { title: 'Piston Engine', group: 'powerplant' },
+  17: { title: 'Propeller', group: 'powerplant' },
+}
+
+/** Pulls a module number out of a sheet tab name such as `Mod06_Review` or `Few Module08_Highlights`. */
+const fromSheetLabel = (label: string): number | null => {
+  const match = label.match(/mod(?:ule)?[\s_-]*0*(\d{1,2})(?!\d)/i)
+  return match ? Number(match[1]) : null
+}
+
+/** Pulls a module number out of a module column value such as `15 Turbine Engine`, `Module 6` or `11`. */
+const fromModuleValue = (value: string): number | null => {
+  const match = value.trim().match(/^(?:module\s*)?0*(\d{1,2})(?!\d)/i)
+  return match ? Number(match[1]) : null
+}
+
+export const extractModuleNumber = (label?: string, moduleValue?: string): number | null => {
+  const fromLabel = label ? fromSheetLabel(label) : null
+  if (fromLabel !== null) {
+    return fromLabel
+  }
+  return moduleValue ? fromModuleValue(moduleValue) : null
+}
+
+const VARIANT_PATTERN = /(highlights?|review)/i
+
+export interface SetLike {
+  label: string
+  module?: string
+  summary?: string
+}
+
+export interface SetDescription {
+  number: number | null
+  title: string
+  /** Text shown in the card badge: the module number, or initials for non-Part-66 sets. */
+  badge: string
+  variant?: string
+  group: ModuleGroupId
+}
+
+const initials = (text: string) =>
+  text
+    .replace(/[_-]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+
+export const describeSet = (set: SetLike): SetDescription => {
+  const number = extractModuleNumber(set.label, set.module)
+  const known = number !== null ? PART66_MODULES[number] : undefined
+  const variantMatch = set.label.match(VARIANT_PATTERN)
+  const variant = variantMatch
+    ? variantMatch[1].toLowerCase().startsWith('review')
+      ? 'Review'
+      : 'Highlights'
+    : undefined
+
+  const title = set.module?.trim() || known?.title || set.label
+  return {
+    number,
+    title,
+    badge: number !== null ? String(number) : initials(set.label) || '•',
+    variant,
+    group: known?.group ?? 'other',
+  }
+}
+
+export interface GroupedSets<T> {
+  group: ModuleGroup
+  items: Array<{ set: T; info: SetDescription }>
+}
+
+/** Groups sets by module family, ordered by module number inside each group. */
+export const groupSets = <T extends SetLike>(sets: T[]): Array<GroupedSets<T>> => {
+  const described = sets.map((set) => ({ set, info: describeSet(set) }))
+  return MODULE_GROUPS.map((group) => ({
+    group,
+    items: described
+      .filter((item) => item.info.group === group.id)
+      .sort((a, b) => {
+        const byNumber = (a.info.number ?? 999) - (b.info.number ?? 999)
+        return byNumber !== 0 ? byNumber : a.set.label.localeCompare(b.set.label)
+      }),
+  })).filter((entry) => entry.items.length > 0)
+}
+
+/** `11` → `Module 11`, `15 Turbine Engine` → `Module 15 · Turbine Engine`, anything else is returned as-is. */
+export const formatModuleLabel = (raw: string): string => {
+  const value = raw.trim()
+  const bare = value.match(/^(?:module\s*)?0*(\d{1,2})$/i)
+  if (bare) {
+    return `Module ${Number(bare[1])}`
+  }
+  const withTitle = value.match(/^(?:module\s*)?0*(\d{1,2})[\s:–-]+(.+)$/i)
+  if (withTitle) {
+    return `Module ${Number(withTitle[1])} · ${withTitle[2].trim()}`
+  }
+  return value
+}
