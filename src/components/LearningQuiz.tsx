@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { AnswerMap, QuizQuestion, QuizSummary } from '../types'
 import { buildSummary } from '../utils/summary'
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CrossIcon } from './icons'
 import Modal from './Modal'
+import { Feedback, OptionList, QuestionContext, QuestionMeta } from './QuestionParts'
 
 interface Props {
   questions: QuizQuestion[]
@@ -9,203 +11,246 @@ interface Props {
   onComplete(summary: QuizSummary): void
 }
 
+type Dialog = 'none' | 'finish' | 'leave'
+
 const LearningQuiz = ({ questions, onExit, onComplete }: Props) => {
   const [index, setIndex] = useState(0)
   const [answers, setAnswers] = useState<AnswerMap>({})
-  const [revealed, setRevealed] = useState(false)
-  const [showMenu, setShowMenu] = useState(false)
-  const [showExitConfirm, setShowExitConfirm] = useState(false)
+  const [dialog, setDialog] = useState<Dialog>('none')
+  const headRef = useRef<HTMLElement>(null)
+  const feedbackRef = useRef<HTMLDivElement>(null)
+  const justAnswered = useRef(false)
+  const promptId = useId()
 
   const question = questions[index]
-
-  const progressLabel = `${index + 1} / ${questions.length}`
-  const progressValue = ((index + 1) / questions.length) * 100
-
-  const answered = Boolean(answers[question.id])
+  const total = questions.length
+  const isLast = index === total - 1
   const selected = answers[question.id]
+  const answered = Boolean(selected)
   const isCorrect = selected === question.correctOption
 
-  const disabledOptions = revealed
-
-  const handleAnswer = (optionId: string) => {
-    if (revealed) {
-      return
+  const { attempted, right, wrong } = useMemo(() => {
+    let correctCount = 0
+    let attemptedCount = 0
+    for (const item of questions) {
+      const choice = answers[item.id]
+      if (choice) {
+        attemptedCount += 1
+        if (choice === item.correctOption) correctCount += 1
+      }
     }
-    setAnswers((prev) => ({ ...prev, [question.id]: optionId }))
-    setRevealed(true)
-  }
-
-  const handleNext = () => {
-    if (index < questions.length - 1) {
-      setIndex((value) => value + 1)
-    }
-  }
-
-  const handlePrev = () => {
-    if (index > 0) {
-      setIndex((value) => value - 1)
-    }
-  }
-
-  const handleSkip = () => {
-    setRevealed(false)
-    handleNext()
-  }
-
-  const handleFinish = () => {
-    const summary = buildSummary(questions, answers, {
-      mode: 'learning',
-    })
-    onComplete(summary)
-  }
-
-  const openExitConfirm = () => {
-    setShowMenu(false)
-    setShowExitConfirm(true)
-  }
-
-  const closeExitConfirm = () => setShowExitConfirm(false)
-
-  useEffect(() => {
-    const current = questions[index]
-    setRevealed(Boolean(current && answers[current.id]))
-    setShowMenu(false)
-  }, [index, answers, questions])
-
-  const explanation = useMemo(() => {
-    if (!revealed) {
-      return null
-    }
-    if (isCorrect) {
-      return question.explanation ? question.explanation : 'Great work — you nailed it.'
-    }
-    return question.explanation || 'Review your notes for this topic and try again.'
-  }, [revealed, isCorrect, question])
-
-  const unattemptedCount = useMemo(() => {
-    return questions.filter((item) => !answers[item.id]).length
+    return { attempted: attemptedCount, right: correctCount, wrong: attemptedCount - correctCount }
   }, [answers, questions])
 
+  const unattempted = total - attempted
+
+  const handleAnswer = (optionId: string) => {
+    if (answered) return
+    justAnswered.current = true
+    setAnswers((prev) => ({ ...prev, [question.id]: optionId }))
+  }
+
+  const goTo = (next: number) => setIndex(Math.min(Math.max(next, 0), total - 1))
+  const handleNext = () => goTo(index + 1)
+  const handlePrev = () => goTo(index - 1)
+
+  const handleFinish = () => onComplete(buildSummary(questions, answers, { mode: 'learning' }))
+
+  const requestExit = () => (attempted > 0 ? setDialog('leave') : onExit())
+
+  // Bring the new question into view — on a phone the previous explanation may have scrolled us far down.
+  const previousIndex = useRef(index)
+  useEffect(() => {
+    if (previousIndex.current !== index) {
+      previousIndex.current = index
+      headRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
+  }, [index])
+
+  // After answering, make sure the explanation is not hidden below the fold.
+  useEffect(() => {
+    if (answered && justAnswered.current) {
+      justAnswered.current = false
+      feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }
+  }, [answered])
+
+  // Keyboard: A–D / 1–4 answer, → or Enter next, ← previous.
+  const stateRef = useRef({ question, answered, isLast, dialog, index })
+  useEffect(() => {
+    stateRef.current = { question, answered, isLast, dialog, index }
+  })
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const state = stateRef.current
+      if (state.dialog !== 'none' || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+
+      const key = event.key.toLowerCase()
+      const optionIndex = 'abcd'.indexOf(key) !== -1 ? 'abcd'.indexOf(key) : '1234'.indexOf(key)
+      if (key.length === 1 && optionIndex !== -1) {
+        const option = state.question.options[optionIndex]
+        if (option && !state.answered) {
+          justAnswered.current = true
+          setAnswers((prev) => ({ ...prev, [state.question.id]: option.id }))
+        }
+        return
+      }
+      if (key === 'arrowright' || (key === 'enter' && !target?.closest('button, a'))) {
+        if (state.answered && !state.isLast) {
+          setIndex((value) => Math.min(value + 1, questions.length - 1))
+        }
+      } else if (key === 'arrowleft') {
+        setIndex((value) => Math.max(value - 1, 0))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [questions.length])
+
   return (
-    <section className="panel">
-      <header className="panel__header">
-        <div>
-          <p className="eyebrow">Learning mode</p>
-          <h2>{question.module}</h2>
-          <p className="subtle">{question.submodule}</p>
+    <section className="quiz" aria-label="Learning mode">
+      <header className="quiz-head" ref={headRef}>
+        <div className="quiz-head__row">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={requestExit}>
+            <ArrowLeftIcon /> Setup
+          </button>
+          <p className="quiz-counter">
+            {index + 1}
+            <span> / {total}</span>
+          </p>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => setDialog('finish')}>
+            End session
+          </button>
         </div>
 
-        <div className="header-actions">
-          <span className="pill">{progressLabel}</span>
-          <button type="button" className="ghost" onClick={onExit}>
-            Back to setup
-          </button>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Questions answered"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={attempted}
+        >
+          <div className="progress__value" style={{ width: `${(attempted / total) * 100}%` }} />
+        </div>
+
+        <div className="quiz-context">
+          <QuestionContext question={question} />
+          <div className="tally" role="group" aria-label={`${right} correct, ${wrong} incorrect`}>
+            <span className="tally__item tally__item--ok">
+              <CheckIcon /> {right}
+            </span>
+            <span className="tally__item tally__item--bad">
+              <CrossIcon /> {wrong}
+            </span>
+          </div>
         </div>
       </header>
 
-      <div className="progress-bar">
-        <div className="progress-bar__value" style={{ width: `${progressValue}%` }} />
-      </div>
+      <article className="card question-card" key={question.id}>
+        <QuestionMeta question={question} />
+        <h2 className="question-prompt" id={promptId}>
+          {question.prompt}
+        </h2>
 
-      <article className="question-card">
-        <header>
-          <p className="eyebrow">
-            {question.difficulty || 'Mixed difficulty'} {question.section ? `• ${question.section}` : ''}
-          </p>
-          <h3>{question.prompt}</h3>
-        </header>
+        <OptionList
+          options={question.options}
+          selected={selected}
+          correct={answered ? question.correctOption : undefined}
+          disabled={answered}
+          labelledBy={promptId}
+          onSelect={handleAnswer}
+        />
 
-        <div className="options">
-          {question.options.map((option) => {
-            const isSelected = selected === option.id
-            const revealState = revealed
-              ? option.id === question.correctOption
-                ? 'correct'
-                : isSelected
-                  ? 'incorrect'
-                  : undefined
-              : undefined
-            return (
-              <button
-                key={option.id}
-                type="button"
-                className={`option ${revealState ?? ''} ${isSelected ? 'selected' : ''}`}
-                onClick={() => handleAnswer(option.id)}
-                disabled={disabledOptions}
-              >
-                <span className="option__key">{option.id.toUpperCase()}</span>
-                <span>{option.label}</span>
-              </button>
-            )
-          })}
+        <div className="feedback-slot" aria-live="polite" ref={feedbackRef}>
+          {answered && (
+            <Feedback isCorrect={isCorrect} correctId={question.correctOption} explanation={question.explanation} />
+          )}
         </div>
-
-        {revealed && (
-          <div className={`flash ${isCorrect ? 'success' : 'warn'}`}>
-            <strong>{isCorrect ? 'Correct' : 'Keep working'}</strong>
-            <p>{explanation}</p>
-          </div>
-        )}
-
-        <footer className="question-actions">
-          <div className="question-actions__group">
-            <button type="button" className="ghost" disabled={index === 0} onClick={handlePrev}>
-              Previous
-            </button>
-            <button type="button" className="ghost" disabled={index === questions.length - 1} onClick={handleSkip}>
-              Skip
-            </button>
-          </div>
-
-          <div className="question-actions__group">
-            {index < questions.length - 1 && (
-              <div className="dropdown split-button">
-                <button type="button" className="primary split-button__main" disabled={!answered} onClick={handleNext}>
-                  Next question
-                </button>
-                <button type="button" className="split-button__toggle" onClick={() => setShowMenu((value) => !value)}>
-                  ▾
-                </button>
-                {showMenu && (
-                  <div className="dropdown-menu">
-                    <button type="button" onClick={openExitConfirm}>
-                      Submit for assessment
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-            {index === questions.length - 1 && (
-              <button type="button" className="primary" onClick={handleFinish}>
-                Finish session
-              </button>
-            )}
-          </div>
-        </footer>
       </article>
 
-      {showExitConfirm && (
+      <p className="kbd-hint">
+        <kbd>A</kbd>–<kbd>D</kbd> answer · <kbd>Enter</kbd> next · <kbd>←</kbd> previous
+      </p>
+
+      <div className="action-bar">
+        <div className="action-bar__inner">
+          <button
+            type="button"
+            className="btn btn--secondary btn--icon btn--icon-label"
+            disabled={index === 0}
+            onClick={handlePrev}
+            aria-label="Previous question"
+          >
+            <ArrowLeftIcon />
+            <span className="btn__label-sm">Previous</span>
+          </button>
+          {!isLast && (
+            <button type="button" className="btn btn--ghost" onClick={handleNext}>
+              Skip
+            </button>
+          )}
+          <span className="action-bar__spacer" />
+          {isLast ? (
+            <button type="button" className="btn btn--primary btn--grow" onClick={handleFinish}>
+              Finish session <CheckIcon />
+            </button>
+          ) : (
+            <button type="button" className="btn btn--primary btn--grow" disabled={!answered} onClick={handleNext}>
+              Next question <ArrowRightIcon />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {dialog === 'finish' && (
         <Modal
           title="Submit for assessment?"
+          onClose={() => setDialog('none')}
           actions={
             <>
-              <button type="button" className="ghost" onClick={closeExitConfirm}>
-                Keep practicing
+              <button type="button" className="btn btn--secondary" onClick={() => setDialog('none')}>
+                Keep practising
               </button>
-              <button type="button" className="primary" onClick={handleFinish}>
+              <button type="button" className="btn btn--primary" onClick={handleFinish}>
                 View summary
               </button>
             </>
           }
         >
-          {unattemptedCount > 0 ? (
+          {unattempted > 0 ? (
             <p>
-              You still have {unattemptedCount} unattempted question{unattemptedCount === 1 ? '' : 's'}. Ending now will
-              grade only the completed ones.
+              You still have {unattempted} unattempted question{unattempted === 1 ? '' : 's'}. Ending now will grade
+              only the {attempted} you completed.
             </p>
           ) : (
             <p>All questions have been attempted. Submit now to review your performance.</p>
           )}
+        </Modal>
+      )}
+
+      {dialog === 'leave' && (
+        <Modal
+          title="Leave this session?"
+          onClose={() => setDialog('none')}
+          actions={
+            <>
+              <button type="button" className="btn btn--secondary" onClick={() => setDialog('none')}>
+                Stay
+              </button>
+              <button type="button" className="btn btn--primary" onClick={onExit}>
+                Leave and lose progress
+              </button>
+            </>
+          }
+        >
+          <p>
+            You have answered {attempted} question{attempted === 1 ? '' : 's'}. Going back to setup discards this
+            session — use <strong>End session</strong> instead if you want to see your results.
+          </p>
         </Modal>
       )}
     </section>

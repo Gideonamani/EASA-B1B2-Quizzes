@@ -6,6 +6,7 @@ import SummaryPanel from './components/SummaryPanel'
 import SheetSelector from './components/SheetSelector'
 import SessionPreview from './components/SessionPreview'
 import ListQuiz from './components/ListQuiz'
+import { MoonIcon, SunIcon } from './components/icons'
 import type { QuizMode, QuizQuestion, QuizSummary } from './types'
 import { fetchQuestionsFromCsv } from './utils/csv'
 import { shuffle } from './utils/shuffle'
@@ -74,6 +75,9 @@ function App() {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.theme = theme
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', theme === 'dark' ? '#070d1b' : '#f3f6fc')
     }
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('ame-theme', theme)
@@ -198,6 +202,9 @@ function App() {
     setView('config')
     setSheetSelection(null)
     setPendingSession(null)
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   }
 
   const handleRetake = () => {
@@ -208,6 +215,24 @@ function App() {
     setSummary(null)
     setRunKey(Date.now())
     setView('quiz')
+  }
+
+  const handleRetakeMissed = (questionIds: string[]) => {
+    const wanted = new Set(questionIds)
+    let subset = questions.filter((question) => wanted.has(question.id))
+    if (!subset.length) {
+      return
+    }
+    if (configSnapshot?.shuffle) {
+      subset = shuffle(subset)
+    }
+    setQuestions(subset)
+    setSummary(null)
+    setRunKey(Date.now())
+    setView('quiz')
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   }
 
   const handleSheetConfirm = async (gids: string[]) => {
@@ -252,25 +277,39 @@ function App() {
   }
 
   return (
-    <>
-      <div className="app">
-        <header className="app__header">
-          <div className="app__top">
-            <div>
-              <p className="eyebrow">EASA B1/B2 Self-Study</p>
-              <h1>Train with purpose. Pass with confidence.</h1>
+    <div className="app" data-view={view}>
+      <header className="topbar">
+        <div className="topbar__inner">
+          <div className="brand">
+            <img className="brand__logo" src={`${import.meta.env.BASE_URL}ame-mentor.svg`} alt="" width={32} height={32} />
+            <div className="brand__text">
+              <span className="brand__name">AME Mentor</span>
+              <span className="brand__tag">EASA Part-66 · B1 / B2 study</span>
             </div>
-            <button
-              type="button"
-              className="theme-toggle"
-              onClick={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))}
-              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-            >
-              {theme === 'light' ? '🌙' : '🌞'}
-            </button>
           </div>
-        </header>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))}
+            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          >
+            {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+          </button>
+        </div>
+      </header>
+
+      <main className="main">
+        {view === 'config' && (
+          <div className="hero">
+            <p className="eyebrow">EASA B1/B2 self-study</p>
+            <h1>Train with purpose. Pass with confidence.</h1>
+            <p className="hero__lede">
+              Practise any Part-66 module one question at a time, or sit a timed exam — then see exactly where to focus
+              next.
+            </p>
+          </div>
+        )}
 
       {view === 'config' && (
         <QuizConfigurator
@@ -343,18 +382,24 @@ function App() {
       )}
 
       {view === 'summary' && summary && (
-        <SummaryPanel summary={summary} onRestart={handleRestart} onRetake={handleRetake} />
+        <SummaryPanel
+          summary={summary}
+          onRestart={handleRestart}
+          onRetake={handleRetake}
+          onRetakeMissed={handleRetakeMissed}
+        />
       )}
+      </main>
+
+      <footer className="app-footer">
+        <p>
+          Have comments or suggestions?{' '}
+          <a href={FEEDBACK_FORM_URL} target="_blank" rel="noreferrer">
+            Send us a quick note ↗
+          </a>
+        </p>
+      </footer>
     </div>
-    <footer className="app-footer">
-      <p>
-        Have comments or suggestions?{' '}
-        <a href={FEEDBACK_FORM_URL} target="_blank" rel="noreferrer">
-          Send us a quick note ↗
-        </a>
-      </p>
-    </footer>
-    </>
   )
 }
 

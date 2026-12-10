@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { AnswerMap, QuizQuestion, QuizSummary } from '../types'
 import { buildSummary } from '../utils/summary'
+import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, ClockIcon } from './icons'
+import Modal from './Modal'
+import { OptionList, QuestionContext, QuestionMeta } from './QuestionParts'
 
 interface Props {
   questions: QuizQuestion[]
@@ -9,12 +12,19 @@ interface Props {
   onComplete(summary: QuizSummary): void
 }
 
+type Dialog = 'none' | 'submit' | 'abort'
+
 const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) => {
   const [answers, setAnswers] = useState<AnswerMap>({})
   const [index, setIndex] = useState(0)
   const [secondsLeft, setSecondsLeft] = useState(timeLimitMinutes * 60)
   const [status, setStatus] = useState<'running' | 'finished'>('running')
+  const [mapOpen, setMapOpen] = useState(false)
+  const [dialog, setDialog] = useState<Dialog>('none')
   const answersRef = useRef<AnswerMap>({})
+  const headRef = useRef<HTMLElement>(null)
+  const promptId = useId()
+  const mapId = useId()
 
   const limitSeconds = timeLimitMinutes * 60
 
@@ -69,9 +79,10 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
     })
   }
 
-  const progressValue = (Object.keys(answers).length / questions.length) * 100
-
   const question = questions[index]
+  const total = questions.length
+  const answeredCount = Object.keys(answers).length
+  const unanswered = total - answeredCount
 
   const displayTime = useMemo(() => {
     const minutes = Math.floor(secondsLeft / 60)
@@ -79,109 +90,188 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
     return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
   }, [secondsLeft])
 
-  const unanswered = questions.length - Object.keys(answers).length
+  const goTo = (next: number) => setIndex(Math.min(Math.max(next, 0), total - 1))
+
+  const previousIndex = useRef(index)
+  useEffect(() => {
+    if (previousIndex.current !== index) {
+      previousIndex.current = index
+      headRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }
+  }, [index])
 
   const handleSubmit = () => {
     if (status !== 'running') {
       return
     }
-    if (unanswered > 0) {
-      const confirmed = window.confirm(
-        `You still have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Submit anyway?`,
-      )
-      if (!confirmed) {
-        return
-      }
-    }
     finalize(false)
   }
 
+  const requestSubmit = () => {
+    if (unanswered > 0) {
+      setDialog('submit')
+    } else {
+      handleSubmit()
+    }
+  }
+
   return (
-    <section className="panel">
-      <header className="panel__header">
-        <div>
-          <p className="eyebrow">Timed mode</p>
-          <h2>{question.module}</h2>
-          <p className="subtle">{question.submodule}</p>
+    <section className="quiz" aria-label="Timed exam">
+      <header className="quiz-head" ref={headRef}>
+        <div className="quiz-head__row">
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={() => (answeredCount > 0 ? setDialog('abort') : onExit())}
+          >
+            <ArrowLeftIcon /> Abort
+          </button>
+          <p className="quiz-counter">
+            {index + 1}
+            <span> / {total}</span>
+          </p>
+          <span className={`timer ${secondsLeft < 60 ? 'timer--warn' : ''}`} role="timer" aria-label="Time remaining">
+            <ClockIcon /> {displayTime}
+          </span>
         </div>
 
-        <div className="header-actions">
-          <span className={`timer ${secondsLeft < 60 ? 'warn' : ''}`}>{displayTime}</span>
-          <button type="button" className="ghost" onClick={onExit}>
-            Abort
-          </button>
+        <div
+          className="progress"
+          role="progressbar"
+          aria-label="Questions answered"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={answeredCount}
+        >
+          <div className="progress__value" style={{ width: `${(answeredCount / total) * 100}%` }} />
         </div>
+
+        <QuestionContext question={question} />
       </header>
 
-      <div className="progress-bar">
-        <div className="progress-bar__value" style={{ width: `${progressValue}%` }} />
+      <div>
+        <button
+          type="button"
+          className="qmap__toggle"
+          aria-expanded={mapOpen}
+          aria-controls={mapId}
+          onClick={() => setMapOpen((value) => !value)}
+        >
+          <span>Question map</span>
+          <small>
+            {answeredCount}/{total} answered <ChevronDownIcon className="icon-inline" />
+          </small>
+        </button>
+        {mapOpen && (
+          <div className="qmap__grid" id={mapId}>
+            {questions.map((item, questionIndex) => {
+              const answered = Boolean(answers[item.id])
+              const current = questionIndex === index
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`qmap__cell ${answered ? 'qmap__cell--answered' : ''} ${current ? 'qmap__cell--current' : ''}`}
+                  aria-label={`Question ${questionIndex + 1}${answered ? ', answered' : ''}`}
+                  aria-current={current ? 'true' : undefined}
+                  onClick={() => goTo(questionIndex)}
+                >
+                  {questionIndex + 1}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
-      <div className="question-nav">
-        {questions.map((item, questionIndex) => {
-          const answered = Boolean(answers[item.id])
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-dot ${answered ? 'filled' : ''} ${questionIndex === index ? 'active' : ''}`}
-              onClick={() => setIndex(questionIndex)}
-            >
-              {questionIndex + 1}
-            </button>
-          )
-        })}
-      </div>
-
-      <article className="question-card">
-        <header>
-          <p className="eyebrow">
-            {question.difficulty || 'Mixed difficulty'} {question.section ? `• ${question.section}` : ''}
-          </p>
-          <h3>{question.prompt}</h3>
-        </header>
-
-        <div className="options">
-          {question.options.map((option) => {
-            const isSelected = answers[question.id] === option.id
-            return (
-              <button
-                key={option.id}
-                type="button"
-                className={`option ${isSelected ? 'selected' : ''}`}
-                onClick={() => handleSelect(question.id, option.id)}
-              >
-                <span className="option__key">{option.id.toUpperCase()}</span>
-                <span>{option.label}</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <footer className="question-actions">
-          <div className="question-actions__group">
-            <button type="button" className="ghost" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
-              Previous
-            </button>
-            <button
-              type="button"
-              className="ghost"
-              disabled={index === questions.length - 1}
-              onClick={() => setIndex((i) => i + 1)}
-            >
-              Next
-            </button>
-          </div>
-          <div className="question-actions__group">
-            <button type="button" className="ghost" onClick={() => handleClear(question.id)}>
-              Clear answer
-            </button>
-            <button type="button" className="primary" onClick={handleSubmit}>
-              Submit ({unanswered} left)
-            </button>
-          </div>
-        </footer>
+      <article className="card question-card" key={question.id}>
+        <QuestionMeta question={question} />
+        <h2 className="question-prompt" id={promptId}>
+          {question.prompt}
+        </h2>
+        <OptionList
+          options={question.options}
+          selected={answers[question.id]}
+          labelledBy={promptId}
+          onSelect={(optionId) => handleSelect(question.id, optionId)}
+        />
       </article>
+
+      <div className="action-bar">
+        <div className="action-bar__inner">
+          <button
+            type="button"
+            className="btn btn--secondary btn--icon"
+            disabled={index === 0}
+            onClick={() => goTo(index - 1)}
+            aria-label="Previous question"
+          >
+            <ArrowLeftIcon />
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary btn--icon"
+            disabled={index === total - 1}
+            onClick={() => goTo(index + 1)}
+            aria-label="Next question"
+          >
+            <ArrowRightIcon />
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            disabled={!answers[question.id]}
+            onClick={() => handleClear(question.id)}
+          >
+            Clear
+          </button>
+          <span className="action-bar__spacer" />
+          <button type="button" className="btn btn--primary" onClick={requestSubmit}>
+            Submit{unanswered > 0 ? ` · ${unanswered} left` : ''}
+          </button>
+        </div>
+      </div>
+
+      {dialog === 'submit' && (
+        <Modal
+          title="Submit with unanswered questions?"
+          onClose={() => setDialog('none')}
+          actions={
+            <>
+              <button type="button" className="btn btn--secondary" onClick={() => setDialog('none')}>
+                Keep working
+              </button>
+              <button type="button" className="btn btn--primary" onClick={handleSubmit}>
+                Submit anyway
+              </button>
+            </>
+          }
+        >
+          <p>
+            You still have {unanswered} unanswered question{unanswered === 1 ? '' : 's'}. Unanswered questions count as
+            skipped. The clock keeps running while this dialog is open.
+          </p>
+        </Modal>
+      )}
+
+      {dialog === 'abort' && (
+        <Modal
+          title="Abort this exam?"
+          onClose={() => setDialog('none')}
+          actions={
+            <>
+              <button type="button" className="btn btn--secondary" onClick={() => setDialog('none')}>
+                Keep going
+              </button>
+              <button type="button" className="btn btn--primary" onClick={onExit}>
+                Abort and lose progress
+              </button>
+            </>
+          }
+        >
+          <p>Aborting discards your answers and returns you to setup. No results will be shown.</p>
+        </Modal>
+      )}
     </section>
   )
 }

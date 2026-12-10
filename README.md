@@ -50,6 +50,23 @@ Any blank rows are ignored. You can include more than four options by duplicatin
 - If you publish the entire spreadsheet, the app inspects the workbook, lists every sheet it finds, and lets the user pull *all*, *Review only*, *Highlights only*, or any custom combination—no extra configuration required.
 - This makes it easy to keep Review traps and Book Highlight callouts in the same Google Sheet while still giving students a focused experience.
 
+### How tabs are grouped (Quick start)
+
+The Quick start list groups sets by Part-66 module family. The module number is read from the tab name
+(`Mod15_Highlights`, `Module08_Review`, …) and falls back to the `module` column (`15 Turbine Engine`, `11`).
+
+| Group                                | Modules        |
+| ------------------------------------ | -------------- |
+| Science & electrical fundamentals    | 1–5            |
+| Practices, human factors & law       | 6, 7, 9, 10    |
+| Aerodynamics, structures & systems   | 8, 11, 12, 13  |
+| Propulsion & powerplant              | 14, 15, 16, 17 |
+| Other question sets                  | anything else  |
+
+To add a new module, add a tab such as `Mod14_Highlights` (Propulsion) or `Mod16_Review` (Piston Engine) to the
+published workbook and a matching row in `_config` — it appears in the right group automatically. The module titles and
+groups live in `src/utils/modules.ts`.
+
 ### Optional `_config` metadata sheet
 
 Want richer previews for every set? Add a worksheet literally named `_config` alongside your question sheets. Publish it with the rest of the workbook and include at least these columns:
@@ -66,6 +83,14 @@ Want richer previews for every set? Add a worksheet literally named `_config` al
 - Shows the same context inside the sheet selector when a workbook contains multiple sets.
 
 If no `_config` sheet exists, the UI gracefully falls back to the previous generic copy, so it’s safe to introduce this metadata incrementally.
+
+## Keyboard shortcuts (single-card learning mode)
+
+| Key              | Action                         |
+| ---------------- | ------------------------------ |
+| `A`–`D` / `1`–`4` | Answer                         |
+| `Enter` / `→`    | Next question (after answering) |
+| `←`              | Previous question              |
 
 ## Gh-Pages deployment
 

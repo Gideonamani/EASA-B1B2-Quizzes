@@ -1,5 +1,7 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { QuizMode } from '../types'
+import { MODULE_GROUPS, describeSet, groupSets, type ModuleGroupId } from '../utils/modules'
+import { BookIcon, CardIcon, CheckIcon, ClockIcon, ListIcon, SearchIcon } from './icons'
 import LoadingSpinner from './LoadingSpinner'
 
 export interface QuizConfig {
@@ -21,7 +23,11 @@ export interface FeaturedQuestionSet {
 
 const DEFAULT_QUESTION_BANK_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vRm9auFh31r-1f2cVzGlGTxxfonbH-m7eiGa_mKwYRZO4F0yuZRJob4BubJ8SH2y3a5Rb12Ccbf-axu/pubhtml'
-const TIMED_MODE_TOOLTIP = "Timed exams don't have instant feedback. Answers stay editable."
+
+const COUNT_PRESETS = [10, 25, 50, 100]
+const TIME_PRESETS = [15, 30, 45, 60]
+/** Show the search box once the list is long enough that scanning stops being practical. */
+const SEARCH_THRESHOLD = 6
 
 interface Props {
   loading: boolean
@@ -31,6 +37,77 @@ interface Props {
   featuredSets?: FeaturedQuestionSet[]
   featuredSetsLoading?: boolean
   featuredSetsError?: string | null
+}
+
+interface ChipChoiceProps {
+  label: string
+  hint?: string
+  unit: string
+  presets: number[]
+  value: number | ''
+  allLabel?: string
+  placeholder: string
+  disabled?: boolean
+  onChange(value: number | ''): void
+}
+
+/** A row of preset chips plus a free-entry box for custom values. */
+const ChipChoice = ({ label, hint, unit, presets, value, allLabel, placeholder, disabled, onChange }: ChipChoiceProps) => {
+  // The box keeps what the user typed so that e.g. typing "100" is not interrupted when "10" matches a preset.
+  const [custom, setCustom] = useState('')
+
+  const pick = (next: number | '') => {
+    setCustom('')
+    onChange(next)
+  }
+
+  return (
+    <div className="field" role="group" aria-label={label}>
+      <span className="field__label">{label}</span>
+      <div className="chip-row">
+        {allLabel && (
+          <button
+            type="button"
+            className="filter-chip"
+            aria-pressed={value === ''}
+            disabled={disabled}
+            onClick={() => pick('')}
+          >
+            {allLabel}
+          </button>
+        )}
+        {presets.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            className="filter-chip"
+            aria-pressed={value === preset}
+            disabled={disabled}
+            onClick={() => pick(preset)}
+          >
+            {preset}
+            {unit}
+          </button>
+        ))}
+        <input
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          placeholder={placeholder}
+          aria-label={`Custom ${label.toLowerCase()}`}
+          value={custom}
+          disabled={disabled}
+          onChange={(event) => {
+            const next = event.target.value
+            setCustom(next)
+            onChange(next ? Number(next) : allLabel ? '' : presets[0])
+          }}
+        />
+      </div>
+      {hint && <p className="field__hint">{hint}</p>}
+    </div>
+  )
 }
 
 const QuizConfigurator = ({
@@ -44,7 +121,7 @@ const QuizConfigurator = ({
 }: Props) => {
   const [csvUrl, setCsvUrl] = useState(defaultUrl)
   const [mode, setMode] = useState<QuizMode>('learning')
-  const [timeLimit, setTimeLimit] = useState(15)
+  const [timeLimit, setTimeLimit] = useState<number | ''>(15)
   const [questionLimit, setQuestionLimit] = useState<number | ''>('')
   const [shuffle, setShuffle] = useState(true)
   const [sourceLabel, setSourceLabel] = useState<string | undefined>(undefined)
@@ -52,22 +129,17 @@ const QuizConfigurator = ({
   const [activeBankTab, setActiveBankTab] = useState<'quickstart' | 'custom'>('quickstart')
   const [questionLayout, setQuestionLayout] = useState<'single' | 'list'>('single')
   const [formError, setFormError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [groupFilter, setGroupFilter] = useState<ModuleGroupId | 'all'>('all')
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!csvUrl.trim()) {
-      setFormError('Select a question set or paste a question bank URL before starting.')
-      return
-    }
-    setFormError(null)
-    handleStartWithUrl(csvUrl.trim(), sourceLabel)
-  }
+  const hasSource = Boolean(csvUrl.trim())
 
   const handleStartWithUrl = (url: string, label?: string) => {
+    const minutes = typeof timeLimit === 'number' && timeLimit > 0 ? timeLimit : 15
     onStart({
       csvUrl: url,
       mode,
-      timeLimitMinutes: timeLimit > 0 ? timeLimit : 15,
+      timeLimitMinutes: minutes,
       questionLimit: questionLimit ? Number(questionLimit) : undefined,
       shuffle,
       sourceLabel: label,
@@ -75,11 +147,21 @@ const QuizConfigurator = ({
     })
   }
 
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!hasSource) {
+      setFormError('Select a question set or paste a question bank URL before starting.')
+      return
+    }
+    setFormError(null)
+    handleStartWithUrl(csvUrl.trim(), sourceLabel)
+  }
+
   const handleFeaturedSelect = (set: FeaturedQuestionSet) => {
+    const info = describeSet(set)
     setCsvUrl(set.url)
-    setSourceLabel(set.label)
+    setSourceLabel(info.number !== null ? `Module ${info.number} · ${info.title}` : info.title)
     setSelectedPresetUrl(set.url)
-    setActiveBankTab('quickstart')
     setFormError(null)
   }
 
@@ -92,22 +174,60 @@ const QuizConfigurator = ({
     }
   }
 
-  return (
-    <section className="panel">
-      <header className="panel__header">
-        <div>
-          <p className="eyebrow">Step 1</p>
-          <h2>Choose your question bank</h2>
-        </div>
-      </header>
+  const groups = useMemo(() => groupSets(featuredSets), [featuredSets])
 
-      <div className="panel__subsection">
-        <div className="panel-tabs" role="tablist" aria-label="Question bank source">
+  const visibleGroups = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return groups
+      .filter((entry) => groupFilter === 'all' || entry.group.id === groupFilter)
+      .map((entry) => ({
+        ...entry,
+        items: entry.items.filter(({ set, info }) => {
+          if (!needle) return true
+          const haystack = [
+            set.label,
+            set.module,
+            set.summary,
+            info.title,
+            info.variant,
+            info.number !== null ? `module ${info.number} m${info.number}` : '',
+            entry.group.label,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+          return haystack.includes(needle)
+        }),
+      }))
+      .filter((entry) => entry.items.length > 0)
+  }, [groups, groupFilter, query])
+
+  const setCount = featuredSets.length
+  const showSearch = setCount > SEARCH_THRESHOLD
+
+  const selectedName = sourceLabel ?? (hasSource ? 'Custom link' : undefined)
+  const countLabel = questionLimit ? `${questionLimit} questions` : 'All questions'
+  const modeLabel = mode === 'learning' ? 'Learning' : `Timed · ${typeof timeLimit === 'number' && timeLimit > 0 ? timeLimit : 15} min`
+
+  return (
+    <form className="setup" onSubmit={handleSubmit} noValidate>
+      <section className="card" aria-labelledby="step-source">
+        <header className="section-head">
+          <span className="step-badge" aria-hidden="true">
+            1
+          </span>
+          <div>
+            <h2 id="step-source">Choose your question set</h2>
+            <p className="muted">Pick a module to practise, or paste your own published sheet.</p>
+          </div>
+        </header>
+
+        <div className="tabs" role="tablist" aria-label="Question bank source">
           <button
             type="button"
             role="tab"
             aria-selected={activeBankTab === 'quickstart'}
-            className={`panel-tab ${activeBankTab === 'quickstart' ? 'active' : ''}`}
+            className="tab"
             onClick={() => setActiveBankTab('quickstart')}
           >
             Quick start
@@ -116,99 +236,183 @@ const QuizConfigurator = ({
             type="button"
             role="tab"
             aria-selected={activeBankTab === 'custom'}
-            className={`panel-tab ${activeBankTab === 'custom' ? 'active' : ''}`}
+            className="tab"
             onClick={() => setActiveBankTab('custom')}
           >
-            Or Customise
+            Custom link
           </button>
         </div>
 
         {activeBankTab === 'quickstart' ? (
-          <div className="preset-block">
-            <div className="panel__subheading">
-              <p className="eyebrow">Quick start</p>
-              <h4 className="panel__subheading-title">Start with a curated question set</h4>
-            </div>
-
-            {featuredSetsLoading && <LoadingSpinner />}
-
-            {featuredSetsError && !featuredSetsLoading && <p className="error">{featuredSetsError}</p>}
-
-            {!featuredSetsLoading && !featuredSetsError && featuredSets.length > 0 ? (
-              <div className="preset-grid">
-                {featuredSets.map((set) => (
-                  <button
-                    type="button"
-                    key={set.url}
-                    className={`preset-card ${selectedPresetUrl === set.url ? 'preset-card--selected' : ''}`}
-                    onClick={() => handleFeaturedSelect(set)}
-                    disabled={loading}
-                  >
-                    <span className="preset-card__title">{set.label}</span>
-                    {set.module && <small className="preset-card__module">{set.module}</small>}
-                    <p className="preset-card__summary">
-                      {set.summary || 'Load and combine with the settings below'}
-                    </p>
-                  </button>
+          <div role="tabpanel">
+            {featuredSetsLoading && (
+              <div className="set-grid" aria-busy="true">
+                <span className="visually-hidden" role="status">
+                  Loading question sets
+                </span>
+                {[0, 1, 2, 3].map((item) => (
+                  <div key={item} className="skeleton" />
                 ))}
               </div>
-            ) : (
-              <p className="subtle">No curated sets are available right now. Switch to the custom tab to paste your own CSV.</p>
+            )}
+
+            {featuredSetsError && !featuredSetsLoading && <p className="alert alert--error">{featuredSetsError}</p>}
+
+            {!featuredSetsLoading && !featuredSetsError && setCount === 0 && (
+              <p className="empty">
+                No curated sets are available right now. Switch to <strong>Custom link</strong> to paste your own CSV.
+              </p>
+            )}
+
+            {!featuredSetsLoading && !featuredSetsError && setCount > 0 && (
+              <>
+                {showSearch && (
+                  <div className="search">
+                    <SearchIcon />
+                    <input
+                      className="input"
+                      type="search"
+                      placeholder="Search by name or number"
+                      aria-label="Search question sets"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                  </div>
+                )}
+
+                {groups.length > 1 && (
+                  <div className="filters" role="group" aria-label="Filter by module family">
+                    <button
+                      type="button"
+                      className="filter-chip"
+                      aria-pressed={groupFilter === 'all'}
+                      onClick={() => setGroupFilter('all')}
+                    >
+                      All<small>{setCount}</small>
+                    </button>
+                    {MODULE_GROUPS.map((group) => {
+                      const entry = groups.find((item) => item.group.id === group.id)
+                      if (!entry) return null
+                      return (
+                        <button
+                          key={group.id}
+                          type="button"
+                          className="filter-chip"
+                          aria-pressed={groupFilter === group.id}
+                          onClick={() => setGroupFilter(group.id)}
+                        >
+                          {group.short}
+                          <small>{entry.items.length}</small>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {visibleGroups.length === 0 ? (
+                  <p className="empty">No question sets match “{query}”.</p>
+                ) : (
+                  visibleGroups.map(({ group, items }) => (
+                    <div className="group" key={group.id}>
+                      <div className="group__head">
+                        <h3>{group.label}</h3>
+                        <span className="group__count">
+                          {items.length} {items.length === 1 ? 'set' : 'sets'}
+                        </span>
+                      </div>
+                      <div className="set-grid">
+                        {items.map(({ set, info }) => {
+                          const selected = selectedPresetUrl === set.url
+                          return (
+                            <button
+                              type="button"
+                              key={set.url}
+                              className={`set-card ${selected ? 'set-card--selected' : ''}`}
+                              aria-pressed={selected}
+                              onClick={() => handleFeaturedSelect(set)}
+                              disabled={loading}
+                            >
+                              <span className="set-card__badge" aria-hidden="true">
+                                {info.badge}
+                              </span>
+                              <span className="set-card__body">
+                                <span className="set-card__head">
+                                  <span className="set-card__title">{info.title}</span>
+                                  {info.variant && (
+                                    <span className="chip chip--accent set-card__variant">{info.variant}</span>
+                                  )}
+                                </span>
+                                {set.summary && <span className="set-card__summary">{set.summary}</span>}
+                              </span>
+                              {selected && (
+                                <span className="set-card__check" aria-hidden="true">
+                                  <CheckIcon />
+                                </span>
+                              )}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </>
             )}
           </div>
         ) : (
-          <div className="preset-block">
-            <div className="panel__subheading">
-              <p className="eyebrow">Custom source</p>
-              <h4 className="panel__subheading-title">Insert a Google Sheets publish-to-web URL</h4>
-            </div>
-
-            <label className="form-row">
-              <span className="form-row__label">Google Sheets published URL</span>
+          <div role="tabpanel">
+            <label className="field">
+              <span className="field__label">Google Sheets published URL</span>
               <input
+                className="input"
                 type="url"
-                placeholder="https://docs.google.com/spreadsheets/d/..."
+                placeholder="https://docs.google.com/spreadsheets/d/…"
                 value={csvUrl}
                 onChange={handleUrlChange}
-                required
                 disabled={loading}
               />
-              <small>
-                From Google Sheets: <em>File → Share → Publish to web → CSV</em>. Paste the generated link (or any
-                CSV endpoint) here.
-              </small>
+              <span className="field__hint">
+                In Google Sheets: <em>File → Share → Publish to web → CSV</em>. Paste the link (or any CSV endpoint)
+                here.
+              </span>
             </label>
 
             <details className="csv-guidance">
               <summary>CSV format guide</summary>
               <p>
                 Include a header row with <code>module</code>, <code>submodule</code>, <code>question</code>,{' '}
-                <code>option_a</code>, <code>option_b</code>, <code>option_c</code>, <code>option_d</code>,{' '}
-                <code>correct</code>, <code>explanation</code>, <code>difficulty</code>, and <code>tags</code>. Each
-                question needs a prompt, at least one option, and the letter of the correct option (a–d).
+                <code>option_a</code>–<code>option_d</code>, <code>correct</code>, <code>explanation</code>,{' '}
+                <code>difficulty</code> and <code>tags</code>. Each question needs a prompt, at least one option and
+                the letter of the correct option (a–d).
               </p>
               <p>
                 Need a reference?{' '}
                 <a href={DEFAULT_QUESTION_BANK_URL} target="_blank" rel="noreferrer">
                   View our default question bank layout
-                </a>{' '}
-                to see how the columns are structured.
+                </a>
+                .
               </p>
             </details>
           </div>
         )}
-      </div>
+      </section>
 
-      <form className="config-form" onSubmit={handleSubmit}>
-        <div className="panel__subsection">
-          <p className="eyebrow">Step 2</p>
-          <h2>Configure your quiz</h2>
-        </div>
+      <section className="card" aria-labelledby="step-config">
+        <header className="section-head">
+          <span className="step-badge" aria-hidden="true">
+            2
+          </span>
+          <div>
+            <h2 id="step-config">Set up your session</h2>
+            <p className="muted">Choose how you want to be tested.</p>
+          </div>
+        </header>
 
-        <fieldset className="inline">
-          <legend>Quiz mode</legend>
-          <label className="radio">
+        <fieldset className="choice-grid">
+          <legend className="visually-hidden">Quiz mode</legend>
+          <label className="choice">
             <input
+              className="visually-hidden"
               type="radio"
               name="mode"
               value="learning"
@@ -216,58 +420,67 @@ const QuizConfigurator = ({
               onChange={() => setMode('learning')}
               disabled={loading}
             />
-            Learning practice — review one question at a time with instant feedback
+            <span className="choice__body">
+              <span className="choice__icon">
+                <BookIcon />
+              </span>
+              <span>
+                <span className="choice__title">Learning practice</span>
+                <span className="choice__desc">Instant feedback and an explanation after every answer.</span>
+              </span>
+            </span>
           </label>
-          <label className="radio" title={TIMED_MODE_TOOLTIP}>
+          <label className="choice">
             <input
+              className="visually-hidden"
               type="radio"
               name="mode"
               value="timed"
               checked={mode === 'timed'}
               onChange={() => setMode('timed')}
               disabled={loading}
-              title={TIMED_MODE_TOOLTIP}
             />
-            Timed exam — attempt the full set with answers revealed only at the end
+            <span className="choice__body">
+              <span className="choice__icon">
+                <ClockIcon />
+              </span>
+              <span>
+                <span className="choice__title">Timed exam</span>
+                <span className="choice__desc">Beat the clock. Answers stay editable and are revealed at the end.</span>
+              </span>
+            </span>
           </label>
         </fieldset>
 
-        <label className="form-row">
-          <span className="form-row__label">Total time limit (minutes)</span>
-          <input
-            type="number"
-            min={1}
+        {mode === 'timed' && (
+          <ChipChoice
+            label="Time limit"
+            unit=" min"
+            presets={TIME_PRESETS}
             value={timeLimit}
-            onChange={(event) => setTimeLimit(Number(event.target.value))}
-            disabled={loading || mode === 'learning'}
-          />
-        </label>
-
-        <label className="form-row">
-          <span className="form-row__label">Question cap (optional)</span>
-          <input
-            type="number"
-            min={1}
-            placeholder="e.g. 25"
-            value={questionLimit}
-            onChange={(event) => {
-              const value = event.target.value
-              setQuestionLimit(value ? Number(value) : '')
-            }}
+            placeholder="Custom"
             disabled={loading}
+            onChange={setTimeLimit}
           />
-          <small>Use this to pull a smaller randomized subset for a quick drill.</small>
-        </label>
+        )}
 
-        <label className="checkbox">
-          <input type="checkbox" checked={shuffle} onChange={() => setShuffle((value) => !value)} disabled={loading} />
-          Shuffle questions
-        </label>
+        <ChipChoice
+          label="Number of questions"
+          hint="A random subset is drawn when shuffle is on — handy for a quick drill."
+          unit=""
+          presets={COUNT_PRESETS}
+          allLabel="All"
+          value={questionLimit}
+          placeholder="Custom"
+          disabled={loading}
+          onChange={setQuestionLimit}
+        />
 
-        <fieldset className="inline">
-          <legend>Question layout</legend>
-          <label className="radio">
+        <fieldset className="choice-grid">
+          <legend className="visually-hidden">Question layout</legend>
+          <label className="choice">
             <input
+              className="visually-hidden"
               type="radio"
               name="layout"
               value="single"
@@ -275,10 +488,19 @@ const QuizConfigurator = ({
               onChange={() => setQuestionLayout('single')}
               disabled={loading}
             />
-            Single-Card View — Focus on one question before moving to the next.
+            <span className="choice__body">
+              <span className="choice__icon">
+                <CardIcon />
+              </span>
+              <span>
+                <span className="choice__title">One at a time</span>
+                <span className="choice__desc">Stay focused on a single question.</span>
+              </span>
+            </span>
           </label>
-          <label className="radio">
+          <label className="choice">
             <input
+              className="visually-hidden"
               type="radio"
               name="layout"
               value="list"
@@ -286,18 +508,58 @@ const QuizConfigurator = ({
               onChange={() => setQuestionLayout('list')}
               disabled={loading}
             />
-            Full list View — See the whole list of available questions in the set.
+            <span className="choice__body">
+              <span className="choice__icon">
+                <ListIcon />
+              </span>
+              <span>
+                <span className="choice__title">Full list</span>
+                <span className="choice__desc">Scroll through the whole set on one page.</span>
+              </span>
+            </span>
           </label>
         </fieldset>
 
-        {formError && <p className="error">{formError}</p>}
-        {lastError && <p className="error">{lastError}</p>}
+        <label className="switch">
+          <input
+            className="visually-hidden"
+            type="checkbox"
+            checked={shuffle}
+            onChange={() => setShuffle((value) => !value)}
+            disabled={loading}
+          />
+          <span className="switch__track" aria-hidden="true" />
+          <span className="switch__text">
+            <strong>Shuffle questions</strong>
+            <span>Mix up the order every run.</span>
+          </span>
+        </label>
 
-        <button type="submit" className="primary" disabled={loading}>
-          {loading ? 'Loading questions…' : 'Start quiz'}
-        </button>
-      </form>
-    </section>
+        {(formError || lastError) && (
+          <p className="alert alert--error alert--spaced" role="alert">
+            {formError || lastError}
+          </p>
+        )}
+      </section>
+
+      <div className="start-bar">
+        <div className="start-bar__inner">
+          <div className="start-bar__summary">
+            <strong>{selectedName ?? 'No question set selected'}</strong>
+            <span>{selectedName ? `${modeLabel} · ${countLabel}${shuffle ? ' · shuffled' : ''}` : 'Pick a set above to begin'}</span>
+          </div>
+          <button type="submit" className="btn btn--primary btn--lg" disabled={loading || !hasSource}>
+            {loading ? (
+              <>
+                <LoadingSpinner label="Loading questions" /> Loading…
+              </>
+            ) : (
+              'Start quiz'
+            )}
+          </button>
+        </div>
+      </div>
+    </form>
   )
 }
 

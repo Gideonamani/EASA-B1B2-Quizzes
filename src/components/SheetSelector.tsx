@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import type { SheetOption } from '../utils/googleSheets'
 import type { SheetMetadataMap } from '../utils/sheetConfig'
 import { normalizeSheetLabel } from '../utils/sheetConfig'
+import { describeSet } from '../utils/modules'
+import { ArrowLeftIcon, CheckIcon } from './icons'
+import LoadingSpinner from './LoadingSpinner'
 
 interface Props {
   sheets: SheetOption[]
@@ -34,14 +37,12 @@ const SheetSelector = ({ sheets, metadata, loading, onConfirm, onCancel }: Props
     if (!selection.size) {
       return
     }
-    const selectedGids = Array.from(selection)
-    onConfirm(selectedGids)
+    onConfirm(Array.from(selection))
   }
 
   const selectAll = () => setSelection(new Set(sheets.map((sheet) => sheet.gid)))
   const clearAll = () => setSelection(new Set())
 
-  const allSelected = selection.size === sheets.length
   const selectionSummary = useMemo(() => {
     if (selection.size === sheets.length) {
       return 'All sets selected'
@@ -53,13 +54,13 @@ const SheetSelector = ({ sheets, metadata, loading, onConfirm, onCancel }: Props
   }, [selection, sheets.length])
 
   return (
-    <section className="panel">
-      <header className="panel__header">
+    <section className="card" aria-labelledby="sheet-select-title">
+      <header className="section-head section-head--split">
         <div>
           <p className="eyebrow">Question sets detected</p>
-          <h2>Select which sheets to include</h2>
-          <p className="subtle">
-            We found multiple published sheets inside this workbook. Choose one or more to build your quiz.{' '}
+          <h2 id="sheet-select-title">Select which sets to include</h2>
+          <p className="muted">
+            This workbook has several published sets. Choose one or more to build your quiz.{' '}
             <button type="button" className="link-button" onClick={selectAll}>
               Select all
             </button>{' '}
@@ -69,42 +70,57 @@ const SheetSelector = ({ sheets, metadata, loading, onConfirm, onCancel }: Props
             </button>
           </p>
         </div>
-        <button type="button" className="ghost" onClick={onCancel}>
-          Back
+        <button type="button" className="btn btn--ghost btn--sm" onClick={onCancel}>
+          <ArrowLeftIcon /> Back
         </button>
       </header>
 
-      <div className="sheet-list">
+      <div className="pick-list">
         {sheets.map((sheet) => {
           const meta = metadata ? metadata[normalizeSheetLabel(sheet.label)] : undefined
+          const info = describeSet({ label: sheet.label, module: meta?.module })
           return (
-            <label key={sheet.gid} className="checkbox sheet-option">
+            <label key={sheet.gid} className="pick-card">
               <input
+                className="visually-hidden"
                 type="checkbox"
                 checked={selection.has(sheet.gid)}
                 onChange={() => toggle(sheet.gid)}
                 disabled={loading}
               />
-              <div className="sheet-option__content">
-                <span className="sheet-option__title">{sheet.label}</span>
-                {meta?.module && <small className="sheet-option__module">{meta.module}</small>}
-                {meta?.summary && <p className="sheet-option__summary">{meta.summary}</p>}
-              </div>
+              <span className="pick-card__body">
+                <span className="pick-card__box" aria-hidden="true">
+                  <CheckIcon />
+                </span>
+                <span>
+                  <span className="pick-card__title">{sheet.label}</span>
+                  {meta?.module && <span className="pick-card__module">{info.title}</span>}
+                  {meta?.summary && <span className="pick-card__summary">{meta.summary}</span>}
+                </span>
+              </span>
             </label>
           )
         })}
       </div>
 
       <footer className="sheet-actions">
-        <p className="subtle">{selectionSummary}</p>
-        <div className="question-actions__group">
-          <button type="button" className="ghost" onClick={selectAll} disabled={loading || allSelected}>
-            Use all sets
-          </button>
-          <button type="button" className="primary" onClick={handleSubmit} disabled={!selection.size || loading}>
-            Build quiz
-          </button>
-        </div>
+        <p className="muted" aria-live="polite">
+          {selectionSummary}
+        </p>
+        <button
+          type="button"
+          className="btn btn--primary"
+          onClick={handleSubmit}
+          disabled={!selection.size || loading}
+        >
+          {loading ? (
+            <>
+              <LoadingSpinner label="Building quiz" /> Building…
+            </>
+          ) : (
+            'Build quiz'
+          )}
+        </button>
       </footer>
     </section>
   )
