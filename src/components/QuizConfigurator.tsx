@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { QuizMode } from '../types'
-import { MODULE_GROUPS, describeSet, groupSets, type ModuleGroupId } from '../utils/modules'
+import { EXAM_SPECS, MODULE_GROUPS, describeSet, groupSets, type ExamSpec, type ModuleGroupId } from '../utils/modules'
 import { BookIcon, CardIcon, CheckIcon, ClockIcon, ListIcon, SearchIcon } from './icons'
 import LoadingSpinner from './LoadingSpinner'
 
@@ -12,6 +12,8 @@ export interface QuizConfig {
   shuffle: boolean
   sourceLabel?: string
   questionLayout: 'single' | 'list'
+  /** Set when the session copies a real Part-66 paper: its size, time and the 75% pass mark. */
+  examSimulation?: { label: string }
 }
 
 export interface FeaturedQuestionSet {
@@ -131,6 +133,7 @@ const QuizConfigurator = ({
   const [formError, setFormError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [groupFilter, setGroupFilter] = useState<ModuleGroupId | 'all'>('all')
+  const [selectedModule, setSelectedModule] = useState<number | null>(null)
 
   const hasSource = Boolean(csvUrl.trim())
 
@@ -144,6 +147,25 @@ const QuizConfigurator = ({
       shuffle,
       sourceLabel: label,
       questionLayout,
+    })
+  }
+
+  const examSpecs = selectedModule !== null ? EXAM_SPECS[selectedModule] ?? [] : []
+
+  const handleExamStart = (spec: ExamSpec) => {
+    if (!hasSource || selectedModule === null) {
+      return
+    }
+    setFormError(null)
+    onStart({
+      csvUrl: csvUrl.trim(),
+      mode: 'timed',
+      timeLimitMinutes: spec.minutes,
+      questionLimit: spec.questions,
+      shuffle: true,
+      sourceLabel,
+      questionLayout: 'single',
+      examSimulation: { label: `Module ${selectedModule} · ${spec.category}` },
     })
   }
 
@@ -162,6 +184,7 @@ const QuizConfigurator = ({
     setCsvUrl(set.url)
     setSourceLabel(info.number !== null ? `Module ${info.number} · ${info.title}` : info.title)
     setSelectedPresetUrl(set.url)
+    setSelectedModule(info.number)
     setFormError(null)
   }
 
@@ -169,6 +192,7 @@ const QuizConfigurator = ({
     setCsvUrl(event.target.value)
     setSourceLabel(undefined)
     setSelectedPresetUrl(null)
+    setSelectedModule(null)
     if (formError) {
       setFormError(null)
     }
@@ -407,6 +431,31 @@ const QuizConfigurator = ({
             <p className="muted">Choose how you want to be tested.</p>
           </div>
         </header>
+
+        {examSpecs.length > 0 && (
+          <div className="exam-sim">
+            <div>
+              <span className="exam-sim__title">Exam simulation</span>
+              <span className="exam-sim__desc">
+                The real paper's question count and time, no feedback until you submit, 75% to pass.
+              </span>
+            </div>
+            <div className="exam-sim__actions">
+              {examSpecs.map((spec) => (
+                <button
+                  key={spec.category}
+                  type="button"
+                  className="btn btn--secondary exam-sim__btn"
+                  onClick={() => handleExamStart(spec)}
+                  disabled={loading}
+                >
+                  {examSpecs.length > 1 || spec.category !== 'B1/B2' ? `${spec.category} · ` : ''}
+                  {spec.questions} questions · {spec.minutes} min
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <fieldset className="choice-grid">
           <legend className="visually-hidden">Quiz mode</legend>

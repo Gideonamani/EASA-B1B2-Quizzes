@@ -34,10 +34,27 @@ const normalizeTags = (raw?: string) =>
     .map((tag) => tag.trim())
     .filter(Boolean)
 
-const randomId = () =>
-  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : Math.random().toString(36).slice(2, 11)
+/**
+ * FNV-1a hash of a string, as 8 hex characters. Used for question ids so that the same question
+ * keeps the same id across sessions and reloads, which saved progress relies on.
+ */
+const hashText = (text: string) => {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+const normalizeForId = (value: string) => value.toLowerCase().replace(/\s+/g, ' ').trim()
+
+/** Stable id from the question's module, submodule, prompt and its options in sheet order. */
+export const stableQuestionId = (parts: { module: string; submodule: string; prompt: string; options: string[] }) =>
+  'q' +
+  hashText(
+    [parts.module, parts.submodule, parts.prompt, ...parts.options].map(normalizeForId).join('\u241f'),
+  )
 
 const pickOptions = (row: CsvQuestionRow) =>
   OPTION_KEYS.map((key) => {
@@ -48,7 +65,7 @@ const pickOptions = (row: CsvQuestionRow) =>
     return { sourceId: key, label: value }
   }).filter(Boolean) as Array<{ sourceId: (typeof OPTION_KEYS)[number]; label: string }>
 
-const mapRowToQuestion = (row: CsvQuestionRow, index: number): QuizQuestion | null => {
+const mapRowToQuestion = (row: CsvQuestionRow): QuizQuestion | null => {
   const prompt = sanitize(row.question)
   if (!prompt) {
     return null
@@ -58,6 +75,10 @@ const mapRowToQuestion = (row: CsvQuestionRow, index: number): QuizQuestion | nu
   if (!options.length) {
     return null
   }
+
+  const module = sanitize(row.module) || 'General'
+  const submodule = sanitize(row.submodule) || 'Core'
+  const id = stableQuestionId({ module, submodule, prompt, options: options.map((option) => option.label) })
 
   const correctLetter = sanitize(row.correct).toLowerCase()
   const correctKey = LETTER_TO_KEY[correctLetter] ?? options[0].sourceId
@@ -74,9 +95,9 @@ const mapRowToQuestion = (row: CsvQuestionRow, index: number): QuizQuestion | nu
   })
 
   return {
-    id: randomId() + '-' + index,
-    module: sanitize(row.module) || 'General',
-    submodule: sanitize(row.submodule) || 'Core',
+    id,
+    module,
+    submodule,
     section: sanitize(row.section),
     prompt,
     options: finalOptions,
@@ -101,9 +122,16 @@ export const fetchQuestionsFromCsv = async (rawUrl: string): Promise<QuizQuestio
       header: true,
       skipEmptyLines: true,
       complete: ({ data }: ParseResult<CsvQuestionRow>) => {
+        const seen = new Map<string, number>()
         const questions = data
-          .map((row, index) => mapRowToQuestion(row, index))
+          .map((row) => mapRowToQuestion(row))
           .filter((question): question is QuizQuestion => Boolean(question))
+          .map((question) => {
+            // Identical rows in one tab would share an id; give repeats a numbered suffix.
+            const count = seen.get(question.id) ?? 0
+            seen.set(question.id, count + 1)
+            return count ? { ...question, id: `${question.id}-${count + 1}` } : question
+          })
 
         if (!questions.length) {
           reject(new Error('No valid questions were found in the CSV file.'))

@@ -2,9 +2,12 @@ import { useMemo, useState } from 'react'
 import type { QuestionResult, QuizSummary } from '../types'
 import { formatModuleLabel } from '../utils/modules'
 import { ArrowLeftIcon, CheckIcon, CrossIcon } from './icons'
+import ReportQuestionButton from './ReportQuestionButton'
 
 interface Props {
   summary: QuizSummary
+  /** Set when this session was an exam simulation, e.g. `Module 13 · B2`. */
+  examLabel?: string
   onRestart(): void
   onRetake(): void
   /** Re-run only the questions that were answered wrongly or skipped. */
@@ -31,7 +34,7 @@ type Filter = 'all' | 'missed'
 
 const statusOf = (item: QuestionResult) => (item.wasCorrect ? 'ok' : item.selected ? 'bad' : 'skip')
 
-const SummaryPanel = ({ summary, onRestart, onRetake, onRetakeMissed }: Props) => {
+const SummaryPanel = ({ summary, examLabel, onRestart, onRetake, onRetakeMissed }: Props) => {
   const { correct, total, incorrect, skipped, accuracy } = summary
   const [filter, setFilter] = useState<Filter>('all')
 
@@ -47,6 +50,7 @@ const SummaryPanel = ({ summary, onRestart, onRetake, onRetakeMissed }: Props) =
   const ringClass = accuracy >= PASS_MARK ? 'score-ring--pass' : accuracy < 0.5 ? 'score-ring--low' : ''
   const elapsedMinutes = summary.timing ? Math.max(1, Math.round(summary.timing.elapsedSeconds / 60)) : null
   const limitMinutes = summary.timing?.limitSeconds ? Math.round(summary.timing.limitSeconds / 60) : null
+  const passed = accuracy >= PASS_MARK
 
   return (
     <section className="summary" aria-label="Session results">
@@ -78,10 +82,17 @@ const SummaryPanel = ({ summary, onRestart, onRetake, onRetakeMissed }: Props) =
         </div>
 
         <div className="summary-hero__text">
-          <p className="eyebrow">Session complete</p>
-          <h2>{verdict(accuracy)}</h2>
+          <p className="eyebrow">{examLabel ? `Exam simulation · ${examLabel}` : 'Session complete'}</p>
+          <h2>{examLabel ? (passed ? 'Pass' : 'Not a pass yet') : verdict(accuracy)}</h2>
+          {examLabel && (
+            <p className={`exam-result ${passed ? 'exam-result--pass' : 'exam-result--fail'}`}>
+              {passed
+                ? `You scored ${formatPercent(accuracy)}, at or above the 75% pass mark.`
+                : `You scored ${formatPercent(accuracy)}. The pass mark is 75%, so ${Math.max(1, Math.ceil(total * PASS_MARK) - correct)} more correct answers were needed.`}
+            </p>
+          )}
           <p className="muted">
-            {accuracy >= PASS_MARK
+            {examLabel ? null : accuracy >= PASS_MARK
               ? 'You are above the 75% Part-66 exam pass mark.'
               : `The Part-66 exam pass mark is 75% — you need ${Math.max(1, Math.ceil(total * PASS_MARK) - correct)} more correct on this set.`}
             {elapsedMinutes !== null && (
@@ -251,6 +262,15 @@ const SummaryPanel = ({ summary, onRestart, onRetake, onRetakeMissed }: Props) =
                   </div>
 
                   {item.explanation && <p className="review-card__explain">{item.explanation}</p>}
+                  <ReportQuestionButton
+                    question={{
+                      module: item.module,
+                      submodule: item.submodule,
+                      prompt: item.prompt,
+                      options: item.options,
+                      correctOption: item.correctAnswer,
+                    }}
+                  />
                 </article>
               )
             })}

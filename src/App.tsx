@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import QuizConfigurator, { type FeaturedQuestionSet, type QuizConfig } from './components/QuizConfigurator'
 import LearningQuiz from './components/LearningQuiz'
 import TimedQuiz from './components/TimedQuiz'
 import SummaryPanel from './components/SummaryPanel'
 import SheetSelector from './components/SheetSelector'
-import SessionPreview from './components/SessionPreview'
+import SessionPreview, { applySessionFilter, type SessionFilter } from './components/SessionPreview'
+import ProgressPanel from './components/ProgressPanel'
 import ListQuiz from './components/ListQuiz'
 import { MoonIcon, SunIcon } from './components/icons'
 import type { QuizMode, QuizQuestion, QuizSummary } from './types'
 import { fetchQuestionsFromCsv } from './utils/csv'
 import { shuffle } from './utils/shuffle'
+import { loadProgress, missedQuestionIds, recordSession, type ProgressStore } from './utils/progress'
 import './App.css'
 import {
   buildCsvUrl,
@@ -71,6 +73,9 @@ function App() {
   const [featuredSetsLoading, setFeaturedSetsLoading] = useState(true)
   const [featuredSetsError, setFeaturedSetsError] = useState<string | null>(null)
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getInitialTheme())
+  const [progress, setProgress] = useState<ProgressStore>(() => loadProgress())
+  const [sessionLabel, setSessionLabel] = useState<string | undefined>(undefined)
+  const missedIds = useMemo(() => missedQuestionIds(progress), [progress])
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -136,18 +141,24 @@ function App() {
     void loadFeaturedSets()
   }, [])
 
-  const loadQuestionsFromSources = async (urls: string[], config: QuizConfig) => {
+  const loadQuestionsFromSources = async (urls: string[]) => {
     const questionSets = await Promise.all(urls.map((url) => fetchQuestionsFromCsv(url)))
-    let merged = questionSets.flat()
+    // The same question can appear in two sets; keep ids unique so answers don't collide.
+    const seen = new Set<string>()
+    const merged = questionSets.flat().map((question) => {
+      let id = question.id
+      let suffix = 2
+      while (seen.has(id)) {
+        id = `${question.id}~${suffix}`
+        suffix += 1
+      }
+      seen.add(id)
+      return id === question.id ? question : { ...question, id }
+    })
     if (!merged.length) {
       throw new Error('No questions were found in the selected sheets.')
     }
-    if (config.shuffle) {
-      merged = shuffle(merged)
-    }
-    if (config.questionLimit) {
-      merged = merged.slice(0, config.questionLimit)
-    }
+    // Shuffling and the question limit are applied at launch, after the topic filter.
     return merged
   }
 
@@ -180,7 +191,7 @@ function App() {
         return
       }
 
-      const questions = await loadQuestionsFromSources([buildCsvUrl(linkInfo)], config)
+      const questions = await loadQuestionsFromSources([buildCsvUrl(linkInfo)])
       openSessionPreview(questions, config, config.sourceLabel ?? 'This sheet')
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong while loading the CSV.'
@@ -191,6 +202,12 @@ function App() {
   }
 
   const handleComplete = (quizSummary: QuizSummary) => {
+    setProgress(
+      recordSession(quizSummary, {
+        label: sessionLabel,
+        exam: configSnapshot?.examSimulation?.label,
+      }),
+    )
     setSummary(quizSummary)
     setView('summary')
     if (typeof window !== 'undefined') {
@@ -226,6 +243,10 @@ function App() {
     if (configSnapshot?.shuffle) {
       subset = shuffle(subset)
     }
+    if (configSnapshot?.examSimulation) {
+      // A retake of a few missed questions is practice, not an exam attempt.
+      setConfigSnapshot({ ...configSnapshot, examSimulation: undefined })
+    }
     setQuestions(subset)
     setSummary(null)
     setRunKey(Date.now())
@@ -244,7 +265,7 @@ function App() {
     setPendingSession(null)
     try {
       const urls = gids.map((gid) => buildCsvUrl(sheetSelection.linkInfo, gid))
-      const questions = await loadQuestionsFromSources(urls, sheetSelection.config)
+      const questions = await loadQuestionsFromSources(urls)
       const label = gids.length === sheetSelection.options.length
         ? 'All sets'
         : sheetSelection.options
@@ -260,11 +281,23 @@ function App() {
     }
   }
 
-  const launchSession = () => {
+  const launchSession = (filter: SessionFilter) => {
     if (!pendingSession) {
       return
     }
-    setQuestions(pendingSession.questions)
+    const { config } = pendingSession
+    let selected = applySessionFilter(pendingSession.questions, filter, missedIds)
+    if (!selected.length) {
+      return
+    }
+    if (config.shuffle) {
+      selected = shuffle(selected)
+    }
+    if (config.questionLimit) {
+      selected = selected.slice(0, config.questionLimit)
+    }
+    setSessionLabel(pendingSession.sheetsLabel || config.sourceLabel)
+    setQuestions(selected)
     setMode(pendingSession.config.mode)
     setConfigSnapshot(pendingSession.config)
     setRunKey(Date.now())
@@ -311,6 +344,8 @@ function App() {
           </div>
         )}
 
+      {view === 'config' && <ProgressPanel progress={progress} onProgressChange={setProgress} />}
+
       {view === 'config' && (
         <QuizConfigurator
           loading={loading}
@@ -335,7 +370,10 @@ function App() {
 
       {pendingSession && (
         <SessionPreview
-          questionCount={pendingSession.questions.length}
+          questions={pendingSession.questions}
+          questionLimit={pendingSession.config.questionLimit}
+          missedIds={missedIds}
+          examLabel={pendingSession.config.examSimulation?.label}
           mode={pendingSession.config.mode}
           timeLimitMinutes={pendingSession.config.timeLimitMinutes}
           sheetsLabel={pendingSession.sheetsLabel || pendingSession.config.sourceLabel}
@@ -384,6 +422,7 @@ function App() {
       {view === 'summary' && summary && (
         <SummaryPanel
           summary={summary}
+          examLabel={configSnapshot?.examSimulation?.label}
           onRestart={handleRestart}
           onRetake={handleRetake}
           onRetakeMissed={handleRetakeMissed}

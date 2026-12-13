@@ -121,14 +121,14 @@ public/sample-question-bank.csv  # Ready-to-use example data
 ## Ideas & next steps
 
 - Add spaced repetition scoring so difficult prompts surface more often.
-- Persist recent sessions locally so progress survives refreshes.
+- ~~Persist recent sessions locally so progress survives refreshes.~~ (saved progress panel, `ame-progress-v1` in localStorage)
 - Let's not forget to nudge the user to create their own question bank based on our schema (builds ownership)
 - Support inline editing / manual question entry for last-minute drills.
 - All quiz caching for offline experience
 - ~~UI to show different list of quizzes available based on default Google SpreadSheet database~~
 - ~~Since quiz exam prep is by module then understanding analysis should be based on Sub Modules with in that module~~
-- Adaptive practice: weight question selection by past accuracy/difficulty, add "review the ones I missed" decks, and introduce lightweight spaced repetition.
-- Exam realism: mirror ATA weightings, add "mark for review"/"skip and come back," and offer a strict mode with no corrections until the end.
+- Adaptive practice: weight question selection by past accuracy/difficulty, ~~add "review the ones I missed" decks~~ (missed-only toggle in the session preview), and introduce lightweight spaced repetition.
+- Exam realism: mirror ATA weightings, ~~add "mark for review"/"skip and come back"~~ (Flag button in timed mode), ~~exam-sized papers with the 75% pass mark~~ (Exam simulation preset, sizes in `EXAM_SPECS`), and offer a strict mode with no corrections until the end.
 - Session persistence: auto-save runs to local storage, allow resuming timed sessions, and list recent sessions with modules covered.
 - Progress analytics: trendlines by module/submodule, accuracy by difficulty, time-per-question pacing, and suggestions like "do 10 hydraulics in timed mode."
 - Curated paths: presets such as "Weak areas only," "50 hardest," "Ramp inspection quick drill," and "B1 vs B2 delta" for targeted launches.

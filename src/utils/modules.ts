@@ -153,3 +153,45 @@ export const formatModuleLabel = (raw: string): string => {
   }
   return value
 }
+
+export interface ExamSpec {
+  /** Licence category the paper is for: `B1`, `B2`, or `B1/B2` when both sit the same paper. */
+  category: string
+  questions: number
+  minutes: number
+}
+
+/**
+ * Multiple-choice paper size per module, from Part-66 Appendix II (questions and time allowed).
+ * Used for the "Exam simulation" preset. Modules 4 and 12 are left out until their numbers are
+ * checked; add them here and the preset appears for those sets too.
+ */
+export const EXAM_SPECS: Record<number, ExamSpec[]> = {
+  1: [{ category: 'B1/B2', questions: 32, minutes: 40 }],
+  2: [{ category: 'B1/B2', questions: 52, minutes: 65 }],
+  3: [{ category: 'B1/B2', questions: 52, minutes: 65 }],
+  5: [
+    { category: 'B1', questions: 40, minutes: 50 },
+    { category: 'B2', questions: 72, minutes: 90 },
+  ],
+  6: [
+    { category: 'B1', questions: 72, minutes: 90 },
+    { category: 'B2', questions: 60, minutes: 75 },
+  ],
+  7: [
+    { category: 'B1', questions: 80, minutes: 100 },
+    { category: 'B2', questions: 60, minutes: 75 },
+  ],
+  8: [{ category: 'B1/B2', questions: 20, minutes: 25 }],
+  9: [{ category: 'B1/B2', questions: 20, minutes: 25 }],
+  10: [{ category: 'B1/B2', questions: 40, minutes: 50 }],
+  11: [{ category: 'B1', questions: 140, minutes: 175 }],
+  13: [{ category: 'B2', questions: 180, minutes: 225 }],
+  14: [{ category: 'B2', questions: 24, minutes: 30 }],
+  15: [{ category: 'B1', questions: 92, minutes: 115 }],
+  16: [{ category: 'B1', questions: 72, minutes: 90 }],
+  17: [{ category: 'B1', questions: 32, minutes: 40 }],
+}
+
+/** Pass mark for every Part-66 multiple-choice paper. */
+export const PASS_MARK = 0.75

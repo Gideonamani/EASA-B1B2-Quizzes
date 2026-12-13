@@ -21,6 +21,7 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
   const [status, setStatus] = useState<'running' | 'finished'>('running')
   const [mapOpen, setMapOpen] = useState(false)
   const [dialog, setDialog] = useState<Dialog>('none')
+  const [flagged, setFlagged] = useState<Set<string>>(() => new Set())
   const answersRef = useRef<AnswerMap>({})
   const headRef = useRef<HTMLElement>(null)
   const promptId = useId()
@@ -79,10 +80,24 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
     })
   }
 
+  const toggleFlag = (questionId: string) => {
+    setFlagged((prev) => {
+      const next = new Set(prev)
+      if (next.has(questionId)) {
+        next.delete(questionId)
+      } else {
+        next.add(questionId)
+      }
+      return next
+    })
+  }
+
   const question = questions[index]
   const total = questions.length
   const answeredCount = Object.keys(answers).length
   const unanswered = total - answeredCount
+  const flaggedCount = flagged.size
+  const isFlagged = flagged.has(question.id)
 
   const displayTime = useMemo(() => {
     const minutes = Math.floor(secondsLeft / 60)
@@ -107,8 +122,18 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
     finalize(false)
   }
 
+  const goToNextFlagged = () => {
+    for (let step = 1; step <= total; step += 1) {
+      const candidate = (index + step) % total
+      if (flagged.has(questions[candidate].id)) {
+        goTo(candidate)
+        return
+      }
+    }
+  }
+
   const requestSubmit = () => {
-    if (unanswered > 0) {
+    if (unanswered > 0 || flaggedCount > 0) {
       setDialog('submit')
     } else {
       handleSubmit()
@@ -159,7 +184,8 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
         >
           <span>Question map</span>
           <small>
-            {answeredCount}/{total} answered <ChevronDownIcon className="icon-inline" />
+            {answeredCount}/{total} answered
+            {flaggedCount > 0 ? ` · ${flaggedCount} flagged` : ''} <ChevronDownIcon className="icon-inline" />
           </small>
         </button>
         {mapOpen && (
@@ -167,12 +193,13 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
             {questions.map((item, questionIndex) => {
               const answered = Boolean(answers[item.id])
               const current = questionIndex === index
+              const marked = flagged.has(item.id)
               return (
                 <button
                   key={item.id}
                   type="button"
-                  className={`qmap__cell ${answered ? 'qmap__cell--answered' : ''} ${current ? 'qmap__cell--current' : ''}`}
-                  aria-label={`Question ${questionIndex + 1}${answered ? ', answered' : ''}`}
+                  className={`qmap__cell ${answered ? 'qmap__cell--answered' : ''} ${current ? 'qmap__cell--current' : ''} ${marked ? 'qmap__cell--flagged' : ''}`}
+                  aria-label={`Question ${questionIndex + 1}${answered ? ', answered' : ''}${marked ? ', flagged' : ''}`}
                   aria-current={current ? 'true' : undefined}
                   onClick={() => goTo(questionIndex)}
                 >
@@ -225,6 +252,20 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
           >
             Clear
           </button>
+          <button
+            type="button"
+            className={`btn btn--ghost flag-btn ${isFlagged ? 'flag-btn--on' : ''}`}
+            aria-pressed={isFlagged}
+            onClick={() => toggleFlag(question.id)}
+            title="Mark this question to come back to before you submit"
+          >
+            {isFlagged ? '⚑ Flagged' : '⚐ Flag'}
+          </button>
+          {flaggedCount > 0 && !(flaggedCount === 1 && isFlagged) && (
+            <button type="button" className="btn btn--ghost" onClick={goToNextFlagged}>
+              Next flagged
+            </button>
+          )}
           <span className="action-bar__spacer" />
           <button type="button" className="btn btn--primary" onClick={requestSubmit}>
             Submit{unanswered > 0 ? ` · ${unanswered} left` : ''}
@@ -234,7 +275,7 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
 
       {dialog === 'submit' && (
         <Modal
-          title="Submit with unanswered questions?"
+          title={unanswered > 0 ? 'Submit with unanswered questions?' : 'Submit with flagged questions?'}
           onClose={() => setDialog('none')}
           actions={
             <>
@@ -247,10 +288,31 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
             </>
           }
         >
-          <p>
-            You still have {unanswered} unanswered question{unanswered === 1 ? '' : 's'}. Unanswered questions count as
-            skipped. The clock keeps running while this dialog is open.
-          </p>
+          {unanswered > 0 && (
+            <p>
+              You still have {unanswered} unanswered question{unanswered === 1 ? '' : 's'}. Unanswered questions count as
+              skipped.
+            </p>
+          )}
+          {flaggedCount > 0 && (
+            <p>
+              You flagged {flaggedCount} question{flaggedCount === 1 ? '' : 's'} to come back to.{' '}
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
+                  setDialog('none')
+                  const first = questions.findIndex((item) => flagged.has(item.id))
+                  if (first >= 0) {
+                    goTo(first)
+                  }
+                }}
+              >
+                Review flagged questions
+              </button>
+            </p>
+          )}
+          <p className="muted">The clock keeps running while this dialog is open.</p>
         </Modal>
       )}
 
