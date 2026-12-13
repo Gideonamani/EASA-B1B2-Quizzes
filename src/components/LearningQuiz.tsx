@@ -4,6 +4,7 @@ import { buildSummary } from '../utils/summary'
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CrossIcon } from './icons'
 import Modal from './Modal'
 import { Feedback, OptionList, QuestionContext, QuestionMeta } from './QuestionParts'
+import ReportQuestionButton from './ReportQuestionButton'
 
 interface Props {
   questions: QuizQuestion[]
@@ -87,6 +88,8 @@ const LearningQuiz = ({ questions, onExit, onComplete }: Props) => {
       if (state.dialog !== 'none' || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement | null
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      // Leave keys alone while any dialog is open, such as the report form.
+      if (document.querySelector('.modal-overlay')) return
 
       const key = event.key.toLowerCase()
       const optionIndex = 'abcd'.indexOf(key) !== -1 ? 'abcd'.indexOf(key) : '1234'.indexOf(key)
@@ -167,7 +170,10 @@ const LearningQuiz = ({ questions, onExit, onComplete }: Props) => {
 
         <div className="feedback-slot" aria-live="polite" ref={feedbackRef}>
           {answered && (
-            <Feedback isCorrect={isCorrect} correctId={question.correctOption} explanation={question.explanation} />
+            <>
+              <Feedback isCorrect={isCorrect} correctId={question.correctOption} explanation={question.explanation} />
+              <ReportQuestionButton question={question} />
+            </>
           )}
         </div>
       </article>

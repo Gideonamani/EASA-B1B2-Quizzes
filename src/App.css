@@ -1937,3 +1937,255 @@ kbd {
 .icon-inline {
   vertical-align: -0.15em;
 }
+
+/* Exam simulation preset ------------------------------------------- */
+
+.exam-sim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.exam-sim__title {
+  display: block;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.exam-sim__desc {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.exam-sim__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.exam-result {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+
+.exam-result--pass {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.exam-result--fail {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+/* Topic picker in the session preview ------------------------------ */
+
+.topic-picker {
+  margin: 1.1rem 0 0;
+  padding: 0;
+  border: none;
+}
+
+.topic-picker legend {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.topic-picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.topic-picker__list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.topic-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+
+.topic-picker__name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.topic-picker__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.topic-picker__missed {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  cursor: pointer;
+}
+
+/* Flag-and-return in the timed exam -------------------------------- */
+
+.flag-btn--on {
+  color: var(--warn-text);
+  background: var(--warn-soft);
+}
+
+.qmap__cell--flagged {
+  position: relative;
+  border-color: var(--warn-border);
+  box-shadow: inset 0 -3px 0 var(--warn-border);
+}
+
+.qmap__cell--flagged::after {
+  content: '⚑';
+  position: absolute;
+  top: 0.1rem;
+  right: 0.25rem;
+  font-size: 0.65rem;
+  color: var(--warn-text);
+}
+
+/* Report a problem ------------------------------------------------- */
+
+.report-link {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.report-prompt {
+  margin-bottom: 0.75rem;
+  font-style: italic;
+}
+
+.report-reasons {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  border: none;
+}
+
+.report-reason {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.report-note {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+/* Saved progress --------------------------------------------------- */
+
+.progress-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.progress-panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.progress-panel__head .card__title {
+  margin: 0;
+}
+
+.progress-panel__note {
+  font-size: 0.82rem;
+}
+
+.progress-panel__sessions,
+.progress-panel__weak ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.progress-panel__sessions li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.progress-panel__when {
+  min-width: 6.5rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-panel__what {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.progress-panel__weak h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.progress-panel__weak li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.progress-panel__pct {
+  font-weight: 700;
+  color: var(--danger-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-panel__hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.progress-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
