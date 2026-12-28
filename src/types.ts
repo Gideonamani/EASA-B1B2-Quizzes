@@ -9,6 +9,7 @@ export interface QuizQuestion {
   prompt: string
   options: Array<{ id: string; label: string }>
   correctOption: string
+  invalidKey?: boolean
   explanation?: string
   difficulty?: string
   section?: string

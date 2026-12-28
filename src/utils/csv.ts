@@ -81,6 +81,8 @@ const mapRowToQuestion = (row: CsvQuestionRow, index: number): QuizQuestion | nu
     prompt,
     options: finalOptions,
     correctOption: resolvedCorrect,
+    // Preserve practice fallback but exclude these rows from formal mocks.
+    invalidKey: !options.some(o => o.sourceId === LETTER_TO_KEY[correctLetter]),
     explanation: sanitize(row.explanation),
     difficulty: sanitize(row.difficulty),
     tags: normalizeTags(row.tags),

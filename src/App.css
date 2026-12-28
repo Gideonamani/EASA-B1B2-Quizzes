@@ -1937,3 +1937,20 @@ kbd {
 .icon-inline {
   vertical-align: -0.15em;
 }
+
+.b2-mock {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  display: grid;
+  gap: .8rem;
+}
+.b2-mock p { font-size: .9rem; color: var(--text-muted); margin: .25rem 0 0; }
+.b2-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.b2-actions > div { margin-right: auto; }
+.b2-actions select { padding: .5rem; border-radius: .5rem; background: var(--surface-2); color: inherit; }
+.b2-mock summary { color: var(--accent-text); cursor: pointer; }
+.b2-mock table { width: 100%; font-size: .85rem; text-align: left; }
+.b2-mock td { border-top: 1px solid var(--border); padding: .25rem 0; }
