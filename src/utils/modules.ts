@@ -1,3 +1,5 @@
+import { blueprint, paperSize } from './b2'
+
 /**
  * EASA Part-66 module catalogue.
  *
@@ -186,7 +188,8 @@ export const EXAM_SPECS: Record<number, ExamSpec[]> = {
   9: [{ category: 'B1/B2', questions: 20, minutes: 25 }],
   10: [{ category: 'B1/B2', questions: 40, minutes: 50 }],
   11: [{ category: 'B1', questions: 140, minutes: 175 }],
-  13: [{ category: 'B2', questions: 180, minutes: 225 }],
+  // Same as the balanced B2 paper in utils/b2.ts (ED Decision 2023/019/R, corrected table).
+  13: [{ category: 'B2', questions: paperSize, minutes: blueprint.minutes }],
   14: [{ category: 'B2', questions: 24, minutes: 30 }],
   15: [{ category: 'B1', questions: 92, minutes: 115 }],
   16: [{ category: 'B1', questions: 72, minutes: 90 }],

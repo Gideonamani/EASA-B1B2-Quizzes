@@ -93,7 +93,7 @@ const SummaryPanel = ({ summary, examLabel, onRestart, onRetake, onRetakeMissed 
           )}
           <p className="muted">
             {examLabel ? null : accuracy >= PASS_MARK
-              ? 'You are above the 75% Part-66 exam pass mark.'
+              ? 'You passed with at least 75%.'
               : `The Part-66 exam pass mark is 75% — you need ${Math.max(1, Math.ceil(total * PASS_MARK) - correct)} more correct on this set.`}
             {elapsedMinutes !== null && (
               <>

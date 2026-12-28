@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { secondsRemaining } from '../utils/b2'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { AnswerMap, QuizQuestion, QuizSummary } from '../types'
 import { buildSummary } from '../utils/summary'
 import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon, ClockIcon } from './icons'
@@ -33,46 +34,45 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
     answersRef.current = answers
   }, [answers])
 
-  useEffect(() => {
-    if (status !== 'running') {
-      return
-    }
+  const [deadline] = useState(() => Date.now() + limitSeconds * 1000)
+  const finished = useRef(false)
+  const remaining = useCallback(() => secondsRemaining(deadline, Date.now()), [deadline])
 
-    const id = window.setInterval(() => {
-      setSecondsLeft((value) => {
-        if (value <= 1) {
-          window.clearInterval(id)
-          setStatus('finished')
-          finalize(true)
-          return 0
-        }
-        return value - 1
-      })
-    }, 1000)
-
-    return () => window.clearInterval(id)
-  }, [status])
-
-  const finalize = (auto = false) => {
-    const summary = buildSummary(questions, answersRef.current, {
-      mode: 'timed',
-      timing: {
-        elapsedSeconds: auto ? limitSeconds : limitSeconds - secondsLeft,
-        limitSeconds,
-      },
-    })
+  const finalize = useCallback(() => {
+    if (finished.current) return
+    finished.current = true
     setStatus('finished')
-    onComplete(summary)
-  }
+    onComplete(buildSummary(questions, answersRef.current, {
+      mode: 'timed',
+      timing: { elapsedSeconds: limitSeconds - remaining(), limitSeconds },
+    }))
+  }, [limitSeconds, onComplete, questions, remaining])
+
+  useEffect(() => {
+    if (status !== 'running') return
+    const tick = () => {
+      const left = remaining()
+      setSecondsLeft(left)
+      if (!left) finalize()
+    }
+    const id = window.setInterval(tick, 1000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [status, remaining, finalize])
 
   const handleSelect = (questionId: string, optionId: string) => {
     if (status !== 'running') {
       return
     }
+    if (!remaining()) return finalize()
     setAnswers((prev) => ({ ...prev, [questionId]: optionId }))
   }
 
   const handleClear = (questionId: string) => {
+    if (!remaining()) return finalize()
     setAnswers((prev) => {
       const copy = { ...prev }
       delete copy[questionId]
@@ -119,7 +119,7 @@ const TimedQuiz = ({ questions, timeLimitMinutes, onExit, onComplete }: Props) =
     if (status !== 'running') {
       return
     }
-    finalize(false)
+    finalize()
   }
 
   const goToNextFlagged = () => {
