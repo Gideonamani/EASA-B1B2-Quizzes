@@ -1,3 +1,5 @@
+import BalancedMock from './components/BalancedMock'
+import { blueprint } from './utils/b2'
 import { useEffect, useState } from 'react'
 import QuizConfigurator, { type FeaturedQuestionSet, type QuizConfig } from './components/QuizConfigurator'
 import LearningQuiz from './components/LearningQuiz'
@@ -43,6 +45,7 @@ interface PendingSession {
 
 const FEATURED_SHEET_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vRm9auFh31r-1f2cVzGlGTxxfonbH-m7eiGa_mKwYRZO4F0yuZRJob4BubJ8SH2y3a5Rb12Ccbf-axu/pub?output=csv'
+const BALANCED_URL = FEATURED_SHEET_URL + '&gid=132350188'
 const FEEDBACK_FORM_URL = 'https://forms.gle/GRX5q3jSckqUL43d9'
 
 const getInitialTheme = (): 'light' | 'dark' => {
@@ -312,6 +315,14 @@ function App() {
         )}
 
       {view === 'config' && (
+        <BalancedMock url={BALANCED_URL} disabled={loading || !!pendingSession}
+          onChoose={(paper, label) => openSessionPreview(paper, {
+            csvUrl: BALANCED_URL, mode: 'timed', timeLimitMinutes: blueprint.minutes,
+            shuffle: true, questionLayout: 'single', sourceLabel: label,
+          }, label)} />
+      )}
+
+      {view === 'config' && (
         <QuizConfigurator
           loading={loading}
           lastError={error}
@@ -386,7 +397,7 @@ function App() {
           summary={summary}
           onRestart={handleRestart}
           onRetake={handleRetake}
-          onRetakeMissed={handleRetakeMissed}
+          onRetakeMissed={configSnapshot?.csvUrl === BALANCED_URL && configSnapshot.sourceLabel?.startsWith('B2 Module 13') ? undefined : handleRetakeMissed}
         />
       )}
       </main>
